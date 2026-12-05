@@ -23,13 +23,17 @@ button{font-size:1.05rem;border:0;border-radius:8px;font-weight:700;cursor:point
 .ghost{background:var(--card2);color:var(--fg);border:1px solid var(--line);padding:8px 12px;font-size:.95rem;min-height:44px}
 /* 見出しは、狭い画面で折り返すときに言葉の切れ目で折り返す（span.w。使いやすさの総点検の指摘18。トップと同じ） */
 header h1 .w{display:inline-block}
-.pnav{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}
-/* 切り替えボタンが1段に収まらない幅は、ます目にそろえる（トップと同じ形。幹部用は6つで、幅420px未満は1段に収まらず、前は「幹部用」だけが下の段に長く伸びた） */
-@media (max-width:419px){.pnav{display:grid;grid-template-columns:repeat(auto-fit,minmax(86px,1fr))}}
+/* 参加者のページへのリンクの並び。押すと別の窓で開き、このページは残る（2026-12-05 主催。前は切り替えボタンで、移ると幹部用ページに戻れなかった）。
+   右上の矢印が別の窓で開く印。矢印の分だけトップより幅を取り、5つが1段に収まるのは幅414px以上（手元で測った値）。
+   幅420px未満は3つずつのます目にする（3つと2つの段。トップの 86px のます目だと、幅400〜419pxで4つと1つの段になる。2つだけなら2つで1段を分ける＝auto-fit） */
+.plabel{margin:12px 0 4px}
+.pnav{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px}
+@media (max-width:419px){.pnav{display:grid;grid-template-columns:repeat(auto-fit,minmax(calc((100% - 13px) / 3),1fr))}}
 .pnav a{flex:1 1 auto;text-align:center;padding:10px 4px;white-space:nowrap;font-size:.9rem;border:2px solid var(--accent);border-radius:999px;text-decoration:none;font-weight:700;color:var(--accent);background:var(--card)}
-.pnav a[aria-current=page]{background:var(--accent);color:var(--accent-fg)}
-/* 読み込みが終わるまで（本文が隠れている間）は、下の切り替えボタンを出さない（上の並びと隣り合って2重に見えるため） */
-#main[hidden]~.pnav{display:none}
+.pnav a::after{content:"↗";margin-left:2px;font-size:.85em}
+/* 準備は項目を並べるだけ（チェックは付けない。2026-12-05 主催） */
+#junbi{margin:0;padding-left:1.3em}
+#junbi li{margin:2px 0}
 .tw{overflow-x:auto;border:1px solid var(--line);border-radius:8px;background:var(--card)}
 table{border-collapse:collapse;width:100%;font-size:.98rem;background:var(--card)}
 th,td{border-bottom:1px solid var(--line);padding:9px 10px;text-align:left;vertical-align:top}
@@ -74,7 +78,8 @@ details.card[open]>summary{margin-bottom:0}
     <h1 id="ttl">🀄 幹部用</h1>
     <div class="sub" id="sub">読み込み中…</div>
   </header>
-  <nav class="pnav" aria-label="ページ切り替え"><a href="../" data-g>トップ</a><a class="score" href="../score/" data-g hidden>点数入力</a><a class="rule" href="#" hidden>ルール</a><a class="tensu" href="#" hidden>早見表</a><a class="kuji" href="../kuji/" data-g hidden>対戦表</a><a href="./" data-g aria-current="page">幹部用</a></nav>
+  <p class="small plabel" id="plabel">参加者のページ（押すと別の窓で開きます。このページは残ります）</p>
+  <nav class="pnav" aria-labelledby="plabel"><a href="../" data-g target="_blank" rel="noopener">トップ</a><a class="score" href="../score/" data-g target="_blank" rel="noopener" hidden>点数入力</a><a class="rule" href="#" target="_blank" rel="noopener" hidden>ルール</a><a class="tensu" href="#" target="_blank" rel="noopener" hidden>早見表</a><a class="kuji" href="../kuji/" data-g target="_blank" rel="noopener" hidden>対戦表</a></nav>
 
   <div id="setup" class="hint" hidden></div>
 
@@ -83,8 +88,7 @@ details.card[open]>summary{margin-bottom:0}
   <div id="junbibox" hidden>
   <h2>準備</h2>
   <div class="card">
-    <div class="big" id="jcount"></div>
-    <div id="junbi"></div>
+    <ul id="junbi"></ul>
   </div>
   </div>
 
@@ -129,7 +133,6 @@ details.card[open]>summary{margin-bottom:0}
   <h2>この回の設定</h2>
   <div class="tw"><table id="cfg"></table></div>
   </div>
-  <nav class="pnav" aria-label="ページ切り替え"><a href="../" data-g>トップ</a><a class="score" href="../score/" data-g hidden>点数入力</a><a class="rule" href="#" hidden>ルール</a><a class="tensu" href="#" hidden>早見表</a><a class="kuji" href="../kuji/" data-g hidden>対戦表</a><a href="./" data-g aria-current="page">幹部用</a></nav>
 </div>
 
 <script>
@@ -140,6 +143,9 @@ details.card[open]>summary{margin-bottom:0}
 // 送るのは生年月日だけ（taikai.json の nenrei が true の会。予選の合計が同点のときだけ、その人たちの分を入れる）。
 // 当日の操作（時刻ずらし・半荘の確定・くじの番号）と決勝最終実況の入力は、運営の1人だけが使う運営用ページ（kai/unei/）に移した（2026-11-19 主催）。
 // このページから運営用ページへのボタンは置かない（運営用ページは URL を直に開く）
+// 参加者のページ（トップ・点数入力・ルール・早見表・対戦表）へは、別の窓で開くリンクを上に1つ並べるだけ。切り替えボタン（上と下）と「幹部用」のボタンは置かない
+// （2026-12-05 主催「幹部用ページは幹部ページだけにして別窓でページが開くリンクがあるだけに変更」「上部のボタンを使用すると幹部用ページに戻ってこれない」）。
+// どのリンクを出すか（会にあるページだけ・結果の後の形）は、ほかのページの切り替えボタンと同じ決め方（pageLinks・scoreLink）
 const $ = id => document.getElementById(id);
 const KAI_RE = /^[0-9A-Za-z-]{1,24}$/;
 const T_RE = /^([01]?\d|2[0-3]):[0-5]\d$/;
@@ -171,7 +177,7 @@ function applyTheme(c) {
   document.documentElement.style.setProperty('--accent', c.color);
   const m = document.querySelector('meta[name="theme-color"]'); if (m) m.setAttribute('content', c.color);
 }
-// ルール・点数早見表のページ（taikai.json の rule・tensu。会のフォルダの中の .html）がある会だけ、切り替えボタンに出す。くじは、くじで決める会（kuji）だけ
+// ルール・点数早見表のページ（taikai.json の rule・tensu。会のフォルダの中の .html）がある会だけ、リンクの並びに出す。くじは、くじで決める会（kuji）だけ
 function pageLinks(c) {
   ['rule', 'tensu'].forEach(k => {
     const u = /^[a-z0-9-]{1,30}\.html$/.test(c[k] || '') ? CONF + c[k] : '';
@@ -183,7 +189,7 @@ function pageLinks(c) {
 // 点数入力のボタンの呼び名。結果が出たら「対戦結果」にする（点数はすべて入って、見るだけのページになる。2026-11-14 主催「点数入力を対戦結果として確定させて」）。
 // end が null の間（結果が出たかを確かめている間）は出さない（呼び名が後から変わるのを見せない）。ボタンは HTML では隠しておき、ここで出す（開いた瞬間に「点数入力」が一瞬出ないように）。4ページとも同じ。どれかを直したら、ほかも直す
 const scoreLink = end => document.querySelectorAll('.pnav a.score').forEach(a => { a.hidden = end === null; a.textContent = end ? '対戦結果' : '点数入力'; });
-// 結果が出たか（決勝の最後の半荘の決勝の卓がぜんぶ入った）。出たら、切り替えボタンのルール・早見表・対戦表を出さない（トップ・点数入力・対戦表の resultDone と同じ。どちらかを直したら、もう片方も直す。2026-11-14 主催）。
+// 結果が出たか（決勝の最後の半荘の決勝の卓がぜんぶ入った）。出たら、リンクのルール・早見表・対戦表を出さない（トップ・点数入力・対戦表の resultDone と同じ。どちらかを直したら、もう片方も直す。2026-11-14 主催）。
 // 受け口が読めなかった読み直しでは、前に読めたときの答えのまま
 let END = false;
 const resultDone = (c, rounds) => { const f = c.final || {}, r = (rounds && rounds['F' + f.hanchan]) || {}; return f.tables > 0 && Number.isInteger(f.hanchan) && f.hanchan > 0 && Array.from({ length: f.tables }, (_, i) => r[String(i + 1)]).every(Boolean); };
@@ -202,7 +208,7 @@ const allFixed = c => {
   const rs = Array.from({ length: Number(c.prelim) || 0 }, (_, i) => String(i + 1)).concat(f.tables > 0 ? Array.from({ length: Number(f.hanchan) || 0 }, (_, i) => 'F' + (i + 1)) : []);
   return rs.length > 0 && rs.every(r => ls.includes(r));
 };
-// 前に読んだ大会設定のうち、名前・色・切り替えボタンの分（この端末に覚える。キーと形はトップページと同じ）。
+// 前に読んだ大会設定のうち、名前・色・リンクの分（この端末に覚える。キーと形はトップページと同じ）。
 // 開いた瞬間に出して、大会設定を読んだら新しくする。名前（名簿）と出席は覚えない
 const SHELL_KEY = 'halukai:shell:' + G, SHELL_F = ['title', 'color', 'short', 'group', 'rule', 'tensu', 'kuji', 'kai', 'date'];
 function saveShell(c) { try { localStorage.setItem(SHELL_KEY, JSON.stringify(Object.fromEntries(SHELL_F.map(k => [k, c[k]])))); } catch (e) {} }
@@ -254,30 +260,13 @@ function renderSched() {
   $('schedmemo').hidden = !memo; $('schedmemo').textContent = memo;
 }
 
-// ---- 準備（taikai.json の junbi＝["タイマーの準備", …]。書いた会だけ出す）。チェックは出席確認と同じく、端末の中に回ごとに置く ----
-const jkey = () => 'halukai:junbi:' + CFG.kai;
+// ---- 準備（taikai.json の junbi＝["タイマーの準備", …]。書いた会だけ出す）。項目を並べるだけで、チェックと「済み」の数は付けない ----
+// （2026-12-05 主催「持っていくものに関して２つしかないからチェック表は不要」。前は済みの印を端末の中に回ごとに置いていた＝キー halukai:junbi:<回>。もう読まない）
 const junbiItems = () => Array.isArray(CFG.junbi) ? CFG.junbi.filter(s => typeof s === 'string' && s.trim()).map(s => s.trim()) : [];
 function renderJunbi() {
   const items = junbiItems(), box = $('junbi');
   $('junbibox').hidden = !items.length; box.innerHTML = '';
-  if (!items.length) return;
-  let done = new Set();
-  try { const a = JSON.parse(localStorage.getItem(jkey()) || '[]'); if (Array.isArray(a)) done = new Set(a.filter(s => items.includes(s))); } catch (e) {}
-  const count = () => { $('jcount').textContent = '済み ' + done.size + ' / ' + items.length; };
-  items.forEach(s => {
-    const row = document.createElement('div'); row.className = 'att' + (done.has(s) ? ' here' : '');
-    const lab = document.createElement('label'); lab.className = 'who';
-    const cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = done.has(s);
-    cb.addEventListener('change', () => {
-      if (cb.checked) done.add(s); else done.delete(s);
-      row.classList.toggle('here', cb.checked);
-      try { localStorage.setItem(jkey(), JSON.stringify([...done])); } catch (e) {}
-      count();
-    });
-    const sp = document.createElement('span'); sp.textContent = s;
-    lab.append(cb, sp); row.appendChild(lab); box.appendChild(row);
-  });
-  count();
+  items.forEach(s => { const li = document.createElement('li'); li.textContent = s; box.appendChild(li); });
 }
 
 // ---- 出席確認（P1〜P人数。チェックは端末の中に回ごとに置く） ----
@@ -511,7 +500,7 @@ $('clear').addEventListener('click', () => {
   if (!CFG || !confirm('出席のチェックを全部外しますか？')) return;
   HERE.clear(); saveHere(); renderAttend();
 });
-// 前に読んだ名前・色・切り替えボタンを、大会設定を待たずに出す（切り替えた直後に、ボタンが足りない画面を出さない）
+// 前に読んだ名前・色・リンクを、大会設定を待たずに出す（開いた直後に、リンクが足りない画面を出さない）
 const SH = G_OK ? readShell() : null;
 // 前に結果を見た回（写しの kai）なら、ルール・早見表・対戦表のボタンは開いた瞬間から出さない（大会設定を読むまでの間に一瞬出ないように。2026-11-14 主催）
 // 点数入力のボタンは、前に結果を見た回なら「対戦結果」で出す（scoreLink）

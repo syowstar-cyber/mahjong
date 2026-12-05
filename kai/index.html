@@ -37,7 +37,7 @@ button{font-size:1.05rem;border:0;border-radius:8px;font-weight:700;cursor:point
 /* 見出しは、狭い画面で折り返すときに言葉の切れ目で折り返す（span.w。使いやすさの総点検の指摘18） */
 header h1 .w{display:inline-block}
 .pnav{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}
-/* 幅360px未満は、切り替えボタンを3つずつの段にそろえる（前は4つと1つの段になり、1つだけ横に長く伸びた）。2つだけのときは2つで1段を分ける（auto-fit）。点数入力・対戦表・ルール・早見表も同じ。幹部用はボタンが6つなので幅420px未満 */
+/* 幅360px未満は、切り替えボタンを3つずつの段にそろえる（前は4つと1つの段になり、1つだけ横に長く伸びた）。2つだけのときは2つで1段を分ける（auto-fit）。点数入力・対戦表・ルール・早見表も同じ。幹部用は別の窓で開くリンクの並びで、幅420px未満を3つずつにする（2026-12-05。幹部用ページの CSS） */
 @media (max-width:359px){.pnav{display:grid;grid-template-columns:repeat(auto-fit,minmax(86px,1fr))}}
 .pnav a{flex:1 1 auto;text-align:center;padding:10px 4px;white-space:nowrap;font-size:.9rem;border:2px solid var(--accent);border-radius:999px;text-decoration:none;font-weight:700;color:var(--accent);background:var(--card)}
 .pnav a[aria-current=page]{background:var(--accent);color:var(--accent-fg)}
