@@ -63,26 +63,6 @@ details.card>summary{cursor:pointer;font-weight:700;margin:-8px -16px;padding:8p
 details.card[open]>summary{margin-bottom:0}
 #utbl th:first-child,#utbl td:first-child{width:auto}
 #utbl th:nth-child(2),#utbl td:nth-child(2){width:5.5em}
-/* 出席確認（人数未定の間）の名前を足す・消す欄（当日の操作は 2026-11-19 に運営用ページへ移した） */
-.op{display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px;margin:8px 0}
-.op label{font-weight:700;min-width:5.5em}
-.op select,.op input{font-size:1.05rem;padding:7px 10px;border:2px solid var(--field);border-radius:8px;background:#fff;color:var(--fg);max-width:100%;min-height:44px}
-.act{background:var(--accent);color:var(--accent-fg);padding:9px 16px;min-height:44px}
-.act:disabled,.ghost:disabled,.op input:disabled{opacity:.5;cursor:default}
-/* 出席確認（人数未定の間）。名前が多いので、広い画面では2〜3列にする */
-#sklist{display:grid;grid-template-columns:repeat(auto-fill,minmax(13em,1fr));column-gap:14px}
-/* 出席確認の人数と知らせは、一覧を下へ送っても画面の上に残す（34人で一覧が約2,000px。前は知らせが一覧の下にあり、送れなかったことに気づけなかった。2026-11-19 使いやすさの点検）。
-   知らせの欄は2行分の高さを空けておく（知らせが出たときに、押している一覧がずれないように） */
-.skbar{position:sticky;top:0;z-index:2;background:var(--card);margin:-12px -16px 8px;padding:8px 16px 6px;border-bottom:1px solid var(--line);border-radius:11px 11px 0 0}
-.skbar .big{margin:0;font-size:1.15rem;line-height:1.4}
-.skbar .big small{font-size:.8em;font-weight:400;color:var(--muted)}
-.skbar .msg{margin:2px 0 0;min-height:2.9em;font-size:.95rem;line-height:1.45}
-.skbar .msg.idle{font-weight:400;color:var(--muted)}
-/* 送っている間の行は薄くする。送れなかった行は赤くし、名前の下に「送れませんでした」と出す（送れるまで残す） */
-.att.pend{opacity:.55}
-.att.fail{background:#fdecee;box-shadow:inset 4px 0 0 var(--ng)}
-.att .st{display:block;font-size:.875rem;line-height:1.3;color:var(--ng);font-weight:700}
-.op input.name{width:11em}
 :focus-visible{outline:3px solid var(--focus);outline-offset:2px}
 .top{position:fixed;right:12px;bottom:12px;background:var(--accent);color:var(--accent-fg);border-radius:50%;width:48px;height:48px;font-size:1.3rem;font-weight:bold;display:none;align-items:center;justify-content:center;text-decoration:none;box-shadow:0 2px 8px rgba(0,0,0,.3)}.top.on{display:flex}
 </style>
@@ -106,33 +86,6 @@ details.card[open]>summary{margin-bottom:0}
     <div class="big" id="jcount"></div>
     <div id="junbi"></div>
   </div>
-  </div>
-
-  <div id="skbox" hidden>
-  <h2>出席確認</h2>
-  <p class="hint" id="sknote" hidden></p>
-  <div id="skmain">
-  <div class="card">
-    <div class="skbar">
-      <div class="big" id="skcount"></div>
-      <div id="skmsg" class="msg idle" aria-live="polite">押した結果は、ここに出ます。</div>
-    </div>
-    <p class="small" style="margin:0 0 6px">参加する人にチェックを付けます。チェックは保存され、幹部のどの端末にも出ます。</p>
-    <div id="sklist"></div>
-  </div>
-  <details class="card" id="skedit">
-    <summary>名前を足す・消す</summary>
-    <div class="op"><label for="skname">初めての人</label><input type="text" class="name" id="skname" maxlength="20" autocomplete="off" placeholder="呼び名"><button class="act" type="button" id="skadd">足す</button></div>
-    <p class="small" style="margin:0">足した人には、参加のチェックが付きます。</p>
-    <div class="op"><label for="skdelsel">消す名前</label><select id="skdelsel"></select><button class="ghost" type="button" id="skdel">消す</button></div>
-    <p class="small" style="margin:0">打ち間違えた名前を消します。</p>
-    <div id="skemsg" class="msg" aria-live="polite"></div>
-  </details>
-  <h3>参加する人</h3>
-  <p id="sknames"></p>
-  </div>
-  <div class="tools"><button class="ghost" type="button" id="skreload">読み直す</button></div>
-  <p class="small">出席が決まったら、チェックの付いた人で名簿と組み合わせを作ります。人数が決まると、この欄は当日の受付の表に替わります。</p>
   </div>
 
   <div id="herebox">
@@ -182,8 +135,9 @@ details.card[open]>summary{margin-bottom:0}
 <script>
 // 普段の回の幹部用ページ。会ごとの taikai.json（大会設定）から準備（junbi）・時間割（schedule）と設定を出し、受け口からは名前（名簿）・年上からの順（agerank）・打ち上げの回答（uchiage）を読む。
 // 出席のチェックはこの端末の中（localStorage）にだけ置く＝ほかの幹部の端末とは共有しない。
-// ただし人数未定の間の出席確認（これまでの参加者に、参加する人のチェックを付ける）は、受け口の出欠用の回（<回>-s）に置いて共有する（2026-11-17）。
-// 送るのは生年月日（taikai.json の nenrei が true の会。予選の合計が同点のときだけ、その人たちの分を入れる）と、人数未定の間の出席確認。
+// 出席確認の表は、人数（players）が決まってから出す。人数未定の間の出欠は LINE を正とし、このページでは取らない（2026-12-05 主催「チェック表と打ち上げの項目削除／LINEを正とする」。
+// 2026-11-17〜12-05 は、これまでの参加者の名前の一覧と参加のチェックを、受け口の出欠用の回 <回>-s に置いて共有していた）。
+// 送るのは生年月日だけ（taikai.json の nenrei が true の会。予選の合計が同点のときだけ、その人たちの分を入れる）。
 // 当日の操作（時刻ずらし・半荘の確定・くじの番号）と決勝最終実況の入力は、運営の1人だけが使う運営用ページ（kai/unei/）に移した（2026-11-19 主催）。
 // このページから運営用ページへのボタンは置かない（運営用ページは URL を直に開く）
 const $ = id => document.getElementById(id);
@@ -269,11 +223,6 @@ function ttlWords(h, s) {
   });
 }
 function setup(msg) { $('setup').textContent = msg; $('setup').hidden = !msg; }
-// 送った結果の知らせ（出席確認の欄）。受け口に断られたときの言い方
-function say(id, t, ok) { const m = $(id); m.textContent = t; m.className = 'msg ' + (ok ? 'ok' : 'ng'); }
-const opErr = e => e.message === 'action' ? '保存先の仕組みが古いため、受け付けませんでした。主催に知らせてください'
-  : e.message === 'busy' ? '混み合っています。少し待って、もう一度押してください'
-  : '送れませんでした。通信を確かめて、もう一度押してください';
 
 // ---- 時間割（taikai.json の schedule＝[["10:45","集合・受付"], …]）。開催日の当日は、いまの行に色をつける。運営用ページで時刻をずらしたら、ずらした後の時刻で出す ----
 const schedRows = () => Array.isArray(CFG.schedule) ? CFG.schedule.filter(r => Array.isArray(r) && T_RE.test(String(r[0])) && typeof r[1] === 'string') : [];
@@ -351,6 +300,7 @@ function summary() {
 // 生年月日の欄は、ふだんはたたむ（受付のチェックの邪魔にしない）。同点のときに「生年月日の欄を出す」で開く
 let BSHOW = false;
 function renderAttend() {
+  $('herebox').hidden = mitei();
   const box = $('attend'); box.innerHTML = '';
   const bn = $('bnote'), can = nenrei() && !!API && BIRTH_OK, bt = $('btoggle');
   bt.hidden = !can;
@@ -416,139 +366,6 @@ async function sendBirth(p, date, btn) {
       : e.message === 'action' ? '保存先の仕組みが古いため、生年月日を受け付けません。主催に知らせてください'
       : '送れませんでした。通信を確かめて、もう一度押してください', false);
   } finally { btn.disabled = false; }
-}
-
-// ---- 出席確認（人数未定の間。2026-11-17 主催「幹部用ページに出席確認のチェック表を作って／これまで参加した人の名前の一覧にチェックをつける形で」） ----
-// これまでの参加者の名前の一覧に、参加する人のチェックを付ける。名前とチェックは受け口の出欠用の回（<回>-s）に置く＝幹部のどの端末にも同じものが出る。
-// 受け口の作りは変えずに使い回す（名前＝名簿 roster、チェック＝打ち上げの出欠 uchiage の yes。外すと消す）＝デプロイは要らない。
-// この一覧の P番号は一覧の中だけのもの（大会の P番号とは別）なので、画面には名前だけを出す。
-// 締め切りの後に、チェックの付いた人で大会の名簿と players を作る（Claude）。players を書くと、この欄は当日の受付の表（herebox）に替わる
-const skai = () => CFG.kai + '-s';
-// 読めたか（ok・old＝受け口が古い・net＝通信・none＝受け口なし・long＝回の名前が長すぎて -s を付けられない）
-let SK_ROSTER = {}, SK_CHECK = {}, SK_ST = 'none';
-// 送っている間のチェック（P番号 → 付けるか）。返事を待つ間に表を作り直しても、押した形のまま出す（押し直せないようにする）
-const SK_PEND = new Map();
-// 送れなかったチェック（P番号 → { on: 付けようとしたか, err: 断られたわけ }）。行を赤くし、送れるまで残す（後から送れたほかの人の知らせで、消えてしまわないように）。
-// 受け口の中身がそのとおりになったら消す（ほかの幹部が同じチェックを付けた・受け口には入ったが返事だけが届かなかった、のとき）
-const SK_FAIL = new Map();
-// 知らせの欄に、いま何を出しているか（'' ＝ 初めの文・ok・ng）。初めの文は HTML に書いたもの
-let SK_SAID = '';
-const SK_IDLE = $('skmsg').textContent;
-const skPeople = () => Object.keys(SK_ROSTER).filter(p => /^P\d{1,2}$/.test(p) && SK_ROSTER[p]).sort((a, b) => a.slice(1) - b.slice(1));
-const skYes = p => SK_PEND.has(p) ? SK_PEND.get(p) : !!(SK_CHECK[p] && SK_CHECK[p].choice === 'yes');
-// 同じ名前かどうか（全角・半角と空白の違いは同じとみなす）
-const skNorm = s => String(s).normalize('NFKC').replace(/\s/g, '');
-function takeS(d) {
-  if (!d || d.kai !== skai() || !d.uchiage || typeof d.uchiage !== 'object' || Array.isArray(d.uchiage)) return false;
-  SK_ROSTER = d.roster && typeof d.roster === 'object' ? d.roster : {};
-  SK_CHECK = d.uchiage;
-  return true;
-}
-function renderS() {
-  const on = mitei();
-  $('skbox').hidden = !on; $('herebox').hidden = on;
-  if (!on) return;
-  const ok = SK_ST === 'ok';
-  $('sknote').hidden = ok; $('skmain').hidden = !ok;
-  $('sknote').textContent = SK_ST === 'none' ? '保存先が設定されていないため、出席確認は使えません。'
-    : SK_ST === 'long' ? '回の名前（taikai.json の kai）が長すぎるため、出席確認は使えません（22字までにしてください）。'
-    : SK_ST === 'net' ? '読み込めませんでした（通信）。少し待ってから「読み直す」を押してください。'
-    : '保存先の仕組みが古いため、出席確認は使えません。主催に知らせてください。';
-  if (!ok) return;
-  const ps = skPeople(), yes = ps.filter(skYes), n = yes.length, M = CFG.mode;
-  SK_FAIL.forEach((f, p) => { if (!ps.includes(p) || skYes(p) === f.on) SK_FAIL.delete(p); });
-  // 人数の後ろに、卓の数と抜け番の人数を小さく足す（画面の上に残す欄なので、幅320pxでも1行に収まる短い形にする）
-  const sc = $('skcount'); sc.textContent = '参加 ' + n + '人';
-  if (n >= M) { const s = document.createElement('small'); s.textContent = '（' + Math.floor(n / M) + '卓・' + (n % M ? '抜け番' + n % M + '人' : '抜け番なし') + '）'; sc.appendChild(s); }
-  const box = $('sklist'); box.innerHTML = '';
-  if (!ps.length) box.innerHTML = '<p class="small" style="margin:0;grid-column:1/-1">名前の一覧は、まだ入っていません。</p>';
-  ps.forEach(p => {
-    const row = document.createElement('div'); row.className = 'att' + (skYes(p) ? ' here' : '') + (SK_PEND.has(p) ? ' pend' : SK_FAIL.has(p) ? ' fail' : '');
-    const lab = document.createElement('label'); lab.className = 'who';
-    const cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = skYes(p); cb.disabled = SK_PEND.has(p);
-    cb.addEventListener('change', () => sendCheck(p, cb.checked));
-    const sp = document.createElement('span'); sp.textContent = SK_ROSTER[p];
-    if (SK_FAIL.has(p) && !SK_PEND.has(p)) { const st = document.createElement('small'); st.className = 'st'; st.textContent = '送れませんでした'; sp.appendChild(st); }
-    lab.append(cb, sp); row.appendChild(lab); box.appendChild(row);
-  });
-  if (SK_SAID === 'ng') skSay('');
-  $('sknames').textContent = n ? yes.map(p => SK_ROSTER[p]).join('・') : 'まだいません。';
-  const sel = $('skdelsel'), keep = sel.value;
-  sel.innerHTML = ''; sel.appendChild(new Option('（選ぶ）', ''));
-  ps.forEach(p => sel.appendChild(new Option(SK_ROSTER[p], p)));
-  sel.value = ps.includes(keep) ? keep : '';
-}
-// 出欠用の回へ送る。返事の data（断られたときも付く）で一覧を新しくする（ほかの幹部が付けたチェックも入る）
-async function sendS(body) {
-  const r = await fetch(API, { method: 'POST', body: JSON.stringify(Object.assign({ kai: skai() }, body)) });
-  const j = await r.json();
-  if (j && takeS(j.data)) SK_ST = 'ok';
-  if (!j || !j.ok) throw new Error((j && j.error) || 'ng');
-  return j;
-}
-async function sendCheck(p, on) {
-  const nm = SK_ROSTER[p] || p;
-  SK_FAIL.delete(p); SK_PEND.set(p, on); renderS();
-  try {
-    await sendS({ action: 'uchiage', player: p, choice: on ? 'yes' : '' });
-    SK_PEND.delete(p); renderS();
-    skSay(nm + (on ? ' に参加のチェックを付けました。' : ' のチェックを外しました。'));
-  } catch (e) {
-    SK_FAIL.set(p, { on, err: e.message }); SK_PEND.delete(p); renderS();
-    skSay('');
-  }
-}
-// 出席確認の知らせ（画面の上に残す欄）。送れなかったチェックが残っている間は、そちらを出す（ほかの人の「付けました」で消さない）。
-// 送れなかったチェックがなくなったら、送れた知らせ（okText）を出す。okText が空なら初めの文に戻す
-function skSay(okText) {
-  const f = [...SK_FAIL.keys()], e = f.length ? SK_FAIL.get(f[0]).err : '';
-  SK_SAID = f.length ? 'ng' : okText ? 'ok' : '';
-  const t = f.length > 1 ? '送れなかった人が ' + f.length + '人います。赤い行を、もう一度押してください。'
-    : f.length ? (SK_ROSTER[f[0]] || f[0]) + ' を送れませんでした。' + (e === 'action' ? opErr({ message: e }) : 'もう一度押してください。')
-    : okText || SK_IDLE;
-  // 同じ文なら書き直さない（読み上げで、同じ知らせを何度も読ませない）
-  const m = $('skmsg'), cls = 'msg ' + (SK_SAID === 'ng' ? 'ng' : SK_SAID === 'ok' ? 'ok' : 'idle');
-  if (m.textContent !== t || m.className !== cls) { m.textContent = t; m.className = cls; }
-}
-// 初めての人を足す。足す直前に読み直して、空いている次の番号を使う（ほかの幹部が足したばかりの番号に上書きしない）。足した人には参加のチェックを付ける
-async function addS() {
-  const btn = $('skadd'), name = $('skname').value.trim();
-  const dup = () => skPeople().some(p => skNorm(SK_ROSTER[p]) === skNorm(name));
-  if (!name) { say('skemsg', '名前を入れてください', false); return; }
-  if (name.length > 20 || /[\u0000-\u001f<>]/.test(name)) { say('skemsg', '名前は20字までで、< と > は使えません', false); return; }
-  if (dup()) { say('skemsg', '「' + name + '」は、もう一覧にあります', false); return; }
-  if (!confirm('「' + name + '」を一覧に足して、参加のチェックを付けますか？')) return;
-  btn.disabled = true;
-  try {
-    const j0 = await getApi(API + '?kai=' + encodeURIComponent(skai()));
-    if (!(j0 && j0.ok && takeS(j0.data))) throw new Error('action');
-    if (dup()) { renderS(); say('skemsg', '「' + name + '」は、もう一覧にあります', false); return; }
-    const n = Math.max(0, ...Object.keys(SK_ROSTER).concat(Object.keys(SK_CHECK)).filter(p => /^P\d{1,2}$/.test(p)).map(p => Number(p.slice(1)))) + 1;
-    if (n > 99) throw new Error('full');
-    const p = 'P' + n;
-    await sendS({ action: 'roster', names: { [p]: name } });
-    await sendS({ action: 'uchiage', player: p, choice: 'yes' });
-    $('skname').value = '';
-    renderS();
-    say('skemsg', '「' + name + '」を足して、参加のチェックを付けました。', true);
-  } catch (e) {
-    renderS();
-    say('skemsg', e.message === 'full' ? 'これ以上は足せません（99人まで）' : e.message === 'name' ? '名前の形が受け付けられませんでした（20字まで・< と > は使えません）' : opErr(e), false);
-  } finally { btn.disabled = false; }
-}
-// 打ち間違えた名前を消す。チェックを先に外してから名前を消す（途中で止まっても、チェックだけが残らないように）
-async function delS() {
-  const btn = $('skdel'), p = $('skdelsel').value, nm = SK_ROSTER[p];
-  if (!p || !nm) { say('skemsg', '消す名前を選んでください', false); return; }
-  if (!confirm('「' + nm + '」を一覧から消しますか？' + (skYes(p) ? '\n参加のチェックも外れます。' : ''))) return;
-  btn.disabled = true;
-  try {
-    if (SK_CHECK[p]) await sendS({ action: 'uchiage', player: p, choice: '' });
-    await sendS({ action: 'roster', names: { [p]: '' } });
-    renderS();
-    say('skemsg', '「' + nm + '」を一覧から消しました。', true);
-  } catch (e) { renderS(); say('skemsg', opErr(e), false); }
-  finally { btn.disabled = false; }
 }
 
 // ---- 打ち上げ（taikai.json の uchiage が true の会）。参加者がトップページで答えた出欠を、P番号の順に出す。みんなの出欠はこのページにだけ出す（主催） ----
@@ -662,10 +479,6 @@ async function load() {
   API = String(c.api || '').trim();
   BIRTH_OK = false;
   if (!API) UCHI_ST = 'none';
-  // 出席確認（人数未定の間）の名前とチェック。大会の回の分と同時に取りに行く
-  const skOk = miteiOf(c) && !!API && KAI_RE.test(skai());
-  if (miteiOf(c)) SK_ST = !API ? 'none' : !skOk ? 'long' : SK_ST;
-  const skp = skOk ? getApi(API + '?kai=' + encodeURIComponent(skai())).catch(() => null) : null;
   if (API) {
     try {
       const j = await getApi(API + '?kai=' + encodeURIComponent(c.kai));
@@ -685,25 +498,14 @@ async function load() {
     }
     catch (e) { notes.push('名前を読めませんでした（通信）。番号で出しています。'); if (UCHI_ST !== 'ok') UCHI_ST = 'net'; }
   }
-  // 読み直しで通信が切れたときは、前に読めたチェックのまま出す
-  if (skp) {
-    const j = await skp;
-    if (j && j.ok && takeS(j.data)) SK_ST = 'ok';
-    else if (!j) { if (SK_ST === 'ok') notes.push('出席確認を読み直せませんでした（通信）。前に読んだチェックを出しています。'); else SK_ST = 'net'; }
-    else if (SK_ST !== 'ok') SK_ST = 'old';
-  }
   if (endNow()) document.querySelectorAll('.pnav a.rule, .pnav a.tensu, .pnav a.kuji').forEach(a => { a.hidden = true; });
   scoreLink(endNow());
   setup(notes.join(' '));
   loadHere();
   $('main').hidden = false;
-  renderKujiNote(); renderJunbi(); renderSched(); renderS(); renderAttend(); renderUchi(); renderCfg();
+  renderKujiNote(); renderJunbi(); renderSched(); renderAttend(); renderUchi(); renderCfg();
 }
 $('reload').addEventListener('click', load);
-$('skreload').addEventListener('click', load);
-$('skadd').addEventListener('click', addS);
-$('skname').addEventListener('keydown', e => { if (e.key === 'Enter') addS(); });
-$('skdel').addEventListener('click', delS);
 $('ureload').addEventListener('click', load);
 $('clear').addEventListener('click', () => {
   if (!CFG || !confirm('出席のチェックを全部外しますか？')) return;
