@@ -76,6 +76,8 @@ tr.now td{background:var(--soft) !important;color:var(--accent);font-weight:700;
 .next{background:var(--soft);border:2px solid var(--accent);border-radius:12px;padding:10px 14px;margin:10px 0}
 .next .lab{font-size:.95rem;font-weight:700;color:var(--muted)}
 .next .big{font-size:1.45rem;font-weight:700;color:var(--accent);line-height:1.45}
+.next .at{font-weight:700}
+.next .w{display:inline-block}
 /* 決勝最終実況への入口。決勝の最後の半荘の間だけ、ページの一番上に出す（2026-11-19 使いやすさの点検。前はトップに案内がなく、実況は対戦表の9章にしかなかった） */
 .livego{display:block;background:var(--accent);color:var(--accent-fg);border-radius:12px;padding:12px 16px;margin:10px 0;text-decoration:none;box-shadow:0 2px 6px rgba(0,0,0,.25)}
 .livego[hidden]{display:none}
@@ -777,16 +779,43 @@ function finalNext() {
   if (i >= 0) {
     const r = FINALS.find(f => !recOf(f, i + 1));
     if (!r) return { done: '決勝は、ぜんぶ終わりました', note: '結果は、ほかの卓が終わると、ここに出ます。' };
-    return { big: (FINALS.length > 1 ? '決勝 ' + r.slice(1) + '半荘目' : '決勝') + (T > 1 ? '・' + (i + 1) + '卓' : ''), sub: with_(fm.tables[i]) };
+    return { big: (FINALS.length > 1 ? '決勝 ' + r.slice(1) + '半荘目' : '決勝') + (T > 1 ? '・' + (i + 1) + '卓' : ''), at: finalAt(r.slice(1)), sub: with_(fm.tables[i]) };
   }
   const j = fm.junni.find(y => y.p.includes(ME));
   if (j) {
     if (recOf('F1', j.no)) return { done: '順位決定戦は、終わりました', note: '結果は、決勝が終わると、ここに出ます。' };
-    return { big: '順位決定戦（' + j.from + '〜' + (j.from + j.p.length - 1) + '位）', sub: '決勝1半荘目と同じ時間に打ちます。' + with_(j.p) };
+    return { big: '順位決定戦（' + j.from + '〜' + (j.from + j.p.length - 1) + '位）', at: finalAt('1'), sub: '決勝1半荘目と同じ時間に打ちます。' + with_(j.p) };
   }
   return { note: J ? '決勝と順位決定戦の卓には入っていません。' : '決勝は、予選の上位' + K + '人で打ちます。' };
 }
-// 一番上の「次は」。抜け番・お休みの半荘なら、その次に打つ卓も出す。予選がぜんぶ済んだら、自分の決勝・順位決定戦の卓を出す（finalNext）
+// 「次は」に出す開始時刻。時間割（schedule）の「予選 3半荘目」「決勝 1半荘目・順位決定戦」の形の行の時刻に、当日のずらしを足す（2026-12-05 主催のページ見直しの1番）。
+// 行がなければ ''。開催日より前は日付も付ける（前日に見て、当日の時刻と分かるように）
+function startAt(re) {
+  const r = schedRows().find(x => re.test(x[1]));
+  if (!r) return '';
+  const m = /^\d{4}-(\d{2})-(\d{2})$/.exec(CFG.date || '');
+  return (m && CFG.date > today() ? Number(m[1]) + '月' + Number(m[2]) + '日 ' : '') + shiftedT(r[0]);
+}
+const prelimAt = k => startAt(new RegExp('^予選\\s*' + k + '半荘目'));
+const finalAt = n => startAt(new RegExp('^決勝\\s*' + n + '半荘目'));
+// 「次は」の下の1行: いまの予選の順位と合計（予選の点数が1つでも入ってから）。withLine なら K位ラインまでの差も。
+// 返すのは言葉の切れ目ごとの配列（狭い画面で、切れ目で折り返す）。出さないときは null。
+// 計算と出す条件は下の「K位ライン」（renderLine）と同じ（どちらかを直したら、もう片方も直す。2026-12-05 主催のページ見直しの1番）
+function nextRank(withLine) {
+  if (!DATA || !ME || mitei()) return null;
+  const rk = prelimStats(), x = rk.find(y => y.p === ME);
+  if (!x || !x.n) return null;
+  const s = 'いまは予選' + x.rank + '位' + (x.tie ? '（同点）' : '') + '・合計 ' + fpt(x.total) + '。';
+  const K = lineK(), B = withLine && lineShow() && String(CFG.api || '').trim() && !goneList().includes(ME) ? borderFor(rk, ME) : null;
+  if (B === null) return [s];
+  // 差は符号を付けずに出す（「あと +3.5」より読みやすい）
+  const D = B - x.total, gap = n => fpt(n).replace(/^[+−]/, '');
+  if (D < 0) return [s, '圏内（' + (K + 1) + '位との差 ' + gap(-D) + '）'];
+  if (D === 0) return [s, lineTie(rk, x).startsWith('圏内（') ? '圏内（' + K + '位ラインと同じ合計）' : K + '位ラインと同じ合計'];
+  return [s, '圏内まで あと ' + gap(D + 1)];
+}
+// 一番上の「次は」。抜け番・お休みの半荘なら、その次に打つ卓も出す。予選がぜんぶ済んだら、自分の決勝・順位決定戦の卓を出す（finalNext）。
+// 開始時刻（startAt）と、いまの順位（nextRank）も出す（2026-12-05 主催のページ見直しの1番。前は時刻は当日の流れ、順位は決勝ラインの欄を見ないと分からなかった）
 function renderNext() {
   // 結果が出たら「次は」は出さない
   if (endView()) { $('next').hidden = true; $('next').innerHTML = ''; return; }
@@ -794,21 +823,34 @@ function renderNext() {
   box.innerHTML = ''; box.hidden = !pg || !pg.list.length;
   if (box.hidden) return;
   const line = (cls, t) => { const d = document.createElement('div'); d.className = cls; d.textContent = t; box.appendChild(d); };
+  // 言葉の切れ目ごとの span.w で1行（nextRank の配列）
+  const words = ws => { const d = document.createElement('div'); ws.forEach(t => { const e = document.createElement('span'); e.className = 'w'; e.textContent = t; d.appendChild(e); }); box.appendChild(d); };
   const at = a => a.k + '半荘目・' + a.t.no + '卓' + (bakime() ? '' : '・' + WINDS[a.t.p.indexOf(ME)]);
   const a = pg.list[pg.next];
   if (!a) {
     // 予選がぜんぶ済んだら、自分の決勝・順位決定戦の卓を出す（使いやすさの総点検の指摘12・2026-11-19。前は点数入力ページへの案内だけだった）
     const f = finalNext();
-    if (f && f.big) { line('lab', '次は'); line('big', f.big); if (f.sub) line('', f.sub); return; }
+    if (f && f.big) { line('lab', '次は'); line('big', f.big); if (f.at) line('at', f.at + ' 開始（目安）'); if (f.sub) line('', f.sub); return; }
     line('big', f && f.done ? f.done : '予選は、ぜんぶ終わりました');
     if (f && f.note) line('', f.note);
+    // 決勝の卓が決まるまでは、いまの予選の順位も出す（ほかの卓の点数で動く。残りの半荘がないので、ラインまでの差は出さない）
+    if (f && f.note && !f.done) { const r = nextRank(false); if (r) words(r); }
     return;
   }
   line('lab', '次は');
-  if (a.t) { line('big', at(a)); line('', '同じ卓: ' + a.t.p.filter(p => p !== ME).map(dn).join('・')); return; }
+  const rank = nextRank(true);
+  if (a.t) {
+    line('big', at(a));
+    const t = prelimAt(a.k);
+    if (t) line('at', t + ' 開始（目安）');
+    line('', '同じ卓: ' + a.t.p.filter(p => p !== ME).map(dn).join('・'));
+    if (rank) words(rank);
+    return;
+  }
   line('big', a.k + '半荘目は' + (a.rest ? '抜け番' : 'お休み'));
   const b = pg.list.slice(pg.next + 1).find(x => x.t);
-  if (b) line('', 'その次は ' + at(b) + '（同じ卓: ' + b.t.p.filter(p => p !== ME).map(dn).join('・') + '）');
+  if (b) { const t = prelimAt(b.k); line('', 'その次は ' + at(b) + '（' + (t ? t + ' 開始・' : '') + '同じ卓: ' + b.t.p.filter(p => p !== ME).map(dn).join('・') + '）'); }
+  if (rank) words(rank);
 }
 function renderMine() {
   const box = $('mine'); box.innerHTML = '';
