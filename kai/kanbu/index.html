@@ -23,12 +23,14 @@ button{font-size:1.05rem;border:0;border-radius:8px;font-weight:700;cursor:point
 .ghost{background:var(--card2);color:var(--fg);border:1px solid var(--line);padding:8px 12px;font-size:.95rem;min-height:44px}
 /* 見出しは、狭い画面で折り返すときに言葉の切れ目で折り返す（span.w。使いやすさの総点検の指摘18。トップと同じ） */
 header h1 .w{display:inline-block}
-/* 参加者のページへのリンクの並び。押すと別の窓で開き、このページは残る（2026-12-05 主催。前は切り替えボタンで、移ると幹部用ページに戻れなかった）。
+/* ほかのページ（参加者のページと運営用）へのリンクの並び。押すと別の窓で開き、このページは残る（2026-12-05 主催。前は切り替えボタンで、移ると幹部用ページに戻れなかった）。
    右上の矢印が別の窓で開く印。矢印の分だけトップより幅を取り、5つが1段に収まるのは幅414px以上（手元で測った値）。
-   幅420px未満は3つずつのます目にする（3つと2つの段。トップの 86px のます目だと、幅400〜419pxで4つと1つの段になる。2つだけなら2つで1段を分ける＝auto-fit） */
+   幅420px未満は3つずつのます目にする（3つと2つの段。トップの 86px のます目だと、幅400〜419pxで4つと1つの段になる。2つだけなら2つで1段を分ける＝auto-fit）。
+   運営用のリンクが出る会は6つ（2026-12-10）。1段に収まるのは幅510px以上（手元で測った値）なので、幅560px未満は3つずつのます目にする（前のままだと幅420〜509pxで4つと2つ・5つと1つの段になり、残りが横に長く伸びた） */
 .plabel{margin:12px 0 4px}
 .pnav{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px}
 @media (max-width:419px){.pnav{display:grid;grid-template-columns:repeat(auto-fit,minmax(calc((100% - 13px) / 3),1fr))}}
+@media (max-width:559px){.pnav:has(a.unei:not([hidden])){display:grid;grid-template-columns:repeat(auto-fit,minmax(calc((100% - 13px) / 3),1fr))}}
 .pnav a{flex:1 1 auto;text-align:center;padding:10px 4px;white-space:nowrap;font-size:.9rem;border:2px solid var(--accent);border-radius:999px;text-decoration:none;font-weight:700;color:var(--accent);background:var(--card)}
 .pnav a::after{content:"↗";margin-left:2px;font-size:.85em}
 /* 準備は項目を並べるだけ（チェックは付けない。2026-12-05 主催） */
@@ -78,8 +80,8 @@ details.card[open]>summary{margin-bottom:0}
     <h1 id="ttl">🀄 幹部用</h1>
     <div class="sub" id="sub">読み込み中…</div>
   </header>
-  <p class="small plabel" id="plabel">参加者のページ（押すと別の窓で開きます。このページは残ります）</p>
-  <nav class="pnav" aria-labelledby="plabel"><a href="../" data-g target="_blank" rel="noopener">トップ</a><a class="score" href="../score/" data-g target="_blank" rel="noopener" hidden>点数入力</a><a class="rule" href="#" target="_blank" rel="noopener" hidden>ルール</a><a class="tensu" href="#" target="_blank" rel="noopener" hidden>早見表</a><a class="kuji" href="../kuji/" data-g target="_blank" rel="noopener" hidden>対戦表</a></nav>
+  <p class="small plabel" id="plabel">ほかのページ（押すと別の窓で開きます。このページは残ります）</p>
+  <nav class="pnav" aria-labelledby="plabel"><a href="../" data-g target="_blank" rel="noopener">トップ</a><a class="score" href="../score/" data-g target="_blank" rel="noopener" hidden>点数入力</a><a class="rule" href="#" target="_blank" rel="noopener" hidden>ルール</a><a class="tensu" href="#" target="_blank" rel="noopener" hidden>早見表</a><a class="kuji" href="../kuji/" data-g target="_blank" rel="noopener" hidden>対戦表</a><a class="unei" href="../unei/" data-g target="_blank" rel="noopener" hidden>運営用</a></nav>
 
   <div id="setup" class="hint" hidden></div>
 
@@ -142,7 +144,8 @@ details.card[open]>summary{margin-bottom:0}
 // 2026-11-17〜12-05 は、これまでの参加者の名前の一覧と参加のチェックを、受け口の出欠用の回 <回>-s に置いて共有していた）。
 // 送るのは生年月日だけ（taikai.json の nenrei が true の会。予選の合計が同点のときだけ、その人たちの分を入れる）。
 // 当日の操作（時刻ずらし・半荘の確定・くじの番号）と決勝最終実況の入力は、運営の1人だけが使う運営用ページ（kai/unei/）に移した（2026-11-19 主催）。
-// このページから運営用ページへのボタンは置かない（運営用ページは URL を直に開く）
+// 運営用ページへは、上のリンクの並びの対戦表の横に、別の窓で開くリンクを置く（当日の操作か決勝最終実況のある会だけ。結果の後も出す＝半荘の確定に使うため）。
+// 2026-12-10 主催「幹部用に運営用へのリンクを対戦表の横に作っておいて」。前は置かず、運営用ページは URL を直に開いていた（2026-11-19 主催の選択）
 // 参加者のページ（トップ・点数入力・ルール・早見表・対戦表）へは、別の窓で開くリンクを上に1つ並べるだけ。切り替えボタン（上と下）と「幹部用」のボタンは置かない
 // （2026-12-05 主催「幹部用ページは幹部ページだけにして別窓でページが開くリンクがあるだけに変更」「上部のボタンを使用すると幹部用ページに戻ってこれない」）。
 // どのリンクを出すか（会にあるページだけ・結果の後の形）は、ほかのページの切り替えボタンと同じ決め方（pageLinks・scoreLink）
@@ -184,6 +187,8 @@ function pageLinks(c) {
     document.querySelectorAll('.pnav a.' + k).forEach(a => { a.hidden = !u || endNow(); if (u) a.setAttribute('href', u); });
   });
   document.querySelectorAll('.pnav a.kuji').forEach(a => { a.hidden = !/^\d{4}-\d{2}-\d{2}$/.test(c.kuji || '') || endNow(); });
+  // 運営用は、当日の操作（tojitsu）か決勝最終実況（jikkyo）のある会だけ。結果の後も出す（半荘の確定は運営用ページで付け外しするため）
+  document.querySelectorAll('.pnav a.unei').forEach(a => { a.hidden = !(c.tojitsu === true || c.jikkyo === true); });
   scoreLink(endNow());
 }
 // 点数入力のボタンの呼び名。結果が出たら「対戦結果」にする（点数はすべて入って、見るだけのページになる。2026-11-14 主催「点数入力を対戦結果として確定させて」）。
