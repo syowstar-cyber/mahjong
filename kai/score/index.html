@@ -946,6 +946,8 @@ function fillSeats() {
     });
     inp.addEventListener('blur', () => { autoFill(); preview(); });
     inp.addEventListener('focus', () => { EDITING = true; inp.dataset.good = inp.value; if (inp.dataset.auto) inp.select(); });
+    // PC のホイール: 入力中の数の欄の上で回すと、ブラウザが数を1つずつ（100点）変える（自動の欄が合わせ直すので、合計の警告も出ない）。回したら欄から抜けて、数は変えずにページを動かす
+    inp.addEventListener('wheel', () => { if (document.activeElement === inp) inp.blur(); }, { passive: true });
     // 「−」ボタン: 数が入っていれば符号を変える。空なら、次に打つ数をマイナスにする（もう一度押すと取り消し）
     sign.addEventListener('click', () => {
       if (inp.readOnly) return;
