@@ -20,6 +20,7 @@
 <style>
 :root{--bg:#f7f7f5;--fg:#1c1c1c;--muted:#4f4f4f;--line:#d6d6d2;--field:#8c8c86;--accent:#7a1a1a;--accent-fg:#fff;--card:#fff;--card2:#f1f1ee;--soft:#faf3e3;--focus:#1a56db;--ok:#1b6e2f;--ng:#b00020}
 *{box-sizing:border-box}
+[hidden]{display:none!important}
 html{background:var(--bg)}
 body{margin:0;background:var(--bg);color:var(--fg);font-family:-apple-system,"Hiragino Sans","Hiragino Kaku Gothic ProN","Noto Sans JP","Yu Gothic UI",sans-serif;font-size:17px;line-height:1.7;-webkit-text-size-adjust:100%}
 a{color:var(--accent)}
@@ -91,6 +92,26 @@ body.m-fin .fin{display:flex}
 .allok{margin:8px 0 0;font-size:1.15rem;font-weight:700;color:var(--ok)}
 .allng{margin:8px 0 0;font-size:1.05rem;font-weight:700;color:var(--ng)}
 .onote{margin:8px 0 0;font-size:.9rem;color:var(--muted)}
+/* 卓を選ぶ（対戦表から）。親はタップ。手で入れる形のときは、卓の欄・親の欄を出さない */
+.pick{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 10px;align-items:center}
+.pick label{font-weight:700}
+.pick select{width:100%;font:inherit;font-size:1rem;min-height:44px;padding:4px 6px;border:2px solid var(--field);border-radius:8px;background:#fff;color:var(--fg)}
+#pickmsg:empty{display:none}
+.oyaq{font-weight:700;margin:10px 0 6px}
+.oyas{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.oyas button{min-height:52px;padding:6px 8px;border:2px solid var(--accent);background:var(--card);color:var(--accent);font-size:1rem;line-height:1.3;overflow-wrap:anywhere}
+.oyas button small{display:block;font-weight:400;font-size:.8rem}
+.oyas button[aria-pressed=true]{background:var(--accent);color:var(--accent-fg)}
+body:not(.src-tbl) .tsel,body:not(.src-tbl) #oyabox{display:none}
+body.src-tbl .seg,body.src-tbl .handonly{display:none}
+.seat.t{grid-template-columns:minmax(0,1fr);gap:4px}
+.seat .tn{font-weight:700;overflow-wrap:anywhere}
+.seat .tn .tag{margin-left:6px}
+.seat .tinfo{display:block;font-weight:400}
+.raw.auto::placeholder{color:var(--fg);opacity:.6}
+.numl .autol{font-size:.875rem;color:var(--muted)}
+details.others{margin-top:10px}
+details.others>summary{cursor:pointer;font-weight:700;padding:10px 0;min-height:44px}
 .top{position:fixed;right:12px;bottom:12px;background:var(--accent);color:var(--accent-fg);border-radius:50%;width:48px;height:48px;font-size:1.3rem;font-weight:bold;display:none;align-items:center;justify-content:center;text-decoration:none;box-shadow:0 2px 8px rgba(0,0,0,.3)}.top.on{display:flex}
 </style>
 <script src="../fresh.js" defer></script>
@@ -106,12 +127,19 @@ body.m-fin .fin{display:flex}
   <div id="setup" class="hint" hidden></div>
 
   <div id="main" hidden>
+  <h2 id="inh">1. 卓と親・いまの点棒（最後の局）</h2>
+  <div class="card" id="pickc">
+    <div class="pick">
+      <label for="qround">半荘</label><select id="qround"></select>
+      <label for="qtable" class="tsel">卓</label><select id="qtable" class="tsel"></select>
+    </div>
+    <p class="small" id="pickmsg" aria-live="polite"></p>
+    <div id="oyabox" hidden><p class="oyaq">親はだれ？（タップ）</p><div class="oyas" id="oyas"></div></div>
+  </div>
   <div class="seg" role="group" aria-label="何を計算するか">
     <button type="button" data-m="han" aria-pressed="true">この半荘のトップ<small>予選・決勝1半荘目・順位決定戦</small></button>
     <button type="button" data-m="fin" aria-pressed="false">決勝の優勝<small>決勝2半荘目（2半荘の合計）</small></button>
   </div>
-
-  <h2 id="inh">1. いまの点棒（最後の局）</h2>
   <p class="small" id="how"></p>
   <div class="card" id="seats"></div>
   <div class="card">
@@ -121,7 +149,7 @@ body.m-fin .fin{display:flex}
     </div>
   </div>
   <div id="sum" aria-live="polite"></div>
-  <div class="tools"><button type="button" id="clr">点棒・本場・供託を消す</button><button type="button" id="clrall">名前も全部消す</button></div>
+  <div class="tools"><button type="button" id="clr">点棒・本場・供託を消す</button><button type="button" id="clrall" class="handonly">名前も全部消す</button><button type="button" id="reload">対戦表を読み直す</button></div>
 
   <h2 id="outh">2. <span id="outttl">トップに要るアガリ</span></h2>
   <div id="out" aria-live="polite"></div>
@@ -134,7 +162,10 @@ body.m-fin .fin{display:flex}
 
 <script>
 // オーラス条件ナビ（2026-12-19 主催「南4局に何をアガればトップになれるか。決勝は2半荘の合計で1位になれるか。状況を入れたらわかりやすく」）。
-// 卓の人が自分で点棒・本場・供託を入れると、席ごとに「ツモなら・だれからロンなら、どの手から届くか」を出す。受け口は使わない（読むのは大会設定だけ）。
+// 点棒・本場・供託を入れると、人ごとに「ツモなら・だれからロンなら、どの手から届くか」を出す。
+// 2026-12-19 主催「直感的にわかりにくい。極力自分で入れなくていい。東南西北は要らず親がわかればいい。対戦表は決まっているので選べばいい」で作り直した:
+// 半荘と卓を対戦表から選び（自分の名前があれば自分の卓を最初から出す）、親をタップし、点棒は3人入れれば残りは合計から。決勝の最後の半荘は前の半荘のポイントと予選の順位、
+// 順位決定戦は予選の順位を、送られた点数から出す（受け口を読む）。読めないときと普段の対局は「手で入れる」（前の形。風の順に名前と点棒）。
 // 点の計算は対戦表のページ（kuji/index.html）の9章と同じ関数を写した（umaFor・calcTable・basePts・handName・payOf・handsOf・handHint・payText・afterWin）。どちらかを直したら、もう片方も直す
 const $ = id => document.getElementById(id);
 const WINDS = ['東', '南', '西', '北'];
@@ -158,10 +189,11 @@ function umaFor(raws) {
   const n = raws.filter(v => v >= CFG.return).length;
   return u[String(n)] || u['1'];
 }
-function calcTable(raws) {
+// pri は席の近さ（起家が 0）。同点で割り切れない 0.1 は起家に近い方へ。渡さなければ並びの順（kuji/index.html と同じ）
+function calcTable(raws, pri) {
   if (!Array.isArray(raws) || raws.length !== MODE || raws.some(v => v === null || v === undefined || Number.isNaN(v))) return (raws || []).map(() => null);
   const bonus = umaFor(raws).map((x, i) => Math.round(x * 10) + (i === 0 ? OKA : 0));
-  const order = raws.map((raw, i) => ({ i, raw })).sort((a, b) => b.raw - a.raw || a.i - b.i);
+  const order = raws.map((raw, i) => ({ i, raw })).sort((a, b) => b.raw - a.raw || (pri ? pri[a.i] - pri[b.i] : a.i - b.i));
   const res = raws.map(() => null);
   for (let k = 0; k < MODE;) {
     let j = k; while (j + 1 < MODE && order[j + 1].raw === order[k].raw) j++;
@@ -256,27 +288,238 @@ function topBy(st, w, how, b, tie) {
 // オーラスの親は、この半荘のトップ（同点も）でなければ終われない（kuji/index.html の winsBy と同じ）
 const tobi = () => !!(CFG && CFG.tobi === true);
 const beats = (a, b, prk) => a.total > b.total || (a.total === b.total && prk[a.i] !== null && prk[b.i] !== null && prk[a.i] < prk[b.i]);
-function totalsOf(R, st) {
-  const res = calcTable(R);
+function totalsOf(R, st, pri) {
+  const res = calcTable(R, pri);
   return R.map((raw, i) => ({ i, raw, rank2: res[i].rank, hpts: res[i].pts, total: st.prev[i] + res[i].pts }));
 }
+// st.pris は、ありうる席の並び（pri）の一覧。卓を選んだときは親しか分からないので、親のほかの3人の並びを全部試し、どの並びでも優勝なら優勝（届かない側で数える）
 function champBy(st, w, how, b) {
-  const T = totalsOf(afterWin(st, w, how, b), st), me = T[w];
-  if (!T.every(x => x === me || beats(me, x, st.prk))) return false;
-  return w !== MODE - 1 || me.rank2 === 1 || (tobi() && T.some(x => x.raw < 0));
+  const R = afterWin(st, w, how, b);
+  return (st.pris || [null]).every(pri => {
+    const T = totalsOf(R, st, pri), me = T[w];
+    if (!T.every(x => x === me || beats(me, x, st.prk))) return false;
+    return w !== MODE - 1 || me.rank2 === 1 || (tobi() && T.some(x => x.raw < 0));
+  });
+}
+// 順位決定戦のトップ（順位だけ。点棒が同じなら予選の順位が上の方。2026-11-01 主催）。予選の順位が分からない人との同点は、届かない側で数える
+function topJ(st, w, how, b) {
+  const R = afterWin(st, w, how, b), p = st.prk;
+  return R.every((v, i) => i === w || R[w] > v || (R[w] === v && p[w] !== null && p[i] !== null && p[w] < p[i]));
+}
+// 親（最後の席）のほかの席の並びを全部（pri の一覧）
+function seatPerms() {
+  const out = [], rec = (a, rest) => { if (!rest.length) { out.push(a.concat([MODE - 1])); return; } rest.forEach((x, k) => rec(a.concat([x]), rest.filter((_, j) => j !== k))); };
+  rec([], Array.from({ length: MODE - 1 }, (_, i) => i));
+  return out;
+}
+
+// ---- 対戦表と送られた点数（2026-12-19 主催「極力自分で入れなくていい。対戦表は決まっているので選べばいい。親がわかればいい」） ----
+// 読むのは点数入力ページと同じ（大会設定・組み合わせ表・くじの型・受け口）。下の関数は score/index.html の同じ名前の関数を写した（どちらかを直したら、もう片方も直す）。
+// 受け口は開いたときと「対戦表を読み直す」のときだけ読む（自動では読み直さない＝受け口の1日の読み取りの上限）
+let KUMI0 = null, KUMI = null, KATA = null, DATA = { rounds: {}, roster: {} }, ROSTER = {}, AGERANK = {}, GLOCK = [], LOCKED = [], PRELIM = [], FINALS = [], API = '', FM = null;
+const isFinal = r => String(r).startsWith('F');
+const isLocked = r => LOCKED.includes(String(r)) || GLOCK.includes(String(r));
+const junni = () => !!(CFG && CFG.final && CFG.final.tables > 0 && CFG.final.junni === 1);
+const isJunni = (r, t) => junni() && String(r) === 'F1' && Number(t) > CFG.final.tables;
+const recsOf = r => (DATA.rounds && DATA.rounds[r]) || {};
+const recOf = (r, t) => recsOf(r)[String(t)] || null;
+const pnum = p => Number(String(p).slice(1));
+const dn = p => (p && ROSTER[p]) || p || '';
+const roundLabel = r => isFinal(r) ? (FINALS.length > 1 ? '決勝 ' + r.slice(1) + '半荘目' : '決勝') + (String(r) === 'F1' && junni() ? '・順位決定戦' : '') : '予選 ' + r + '半荘目';
+// 自分の名前（トップで選んで、この端末に覚えた名前。点数入力ページと同じキー）
+function myName() { try { return localStorage.getItem('halukai:me:' + G) || ''; } catch (e) { return ''; } }
+const SHA_K = new Uint32Array([0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2]);
+function sha256hex(str) {
+  const bytes = new TextEncoder().encode(str), len = bytes.length, nblk = (len + 72) >> 6;
+  const m = new Uint8Array(nblk * 64); m.set(bytes); m[len] = 0x80;
+  const dv = new DataView(m.buffer), bits = len * 8;
+  dv.setUint32(m.length - 8, Math.floor(bits / 4294967296)); dv.setUint32(m.length - 4, bits >>> 0);
+  const H = new Uint32Array([0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19]), W = new Uint32Array(64);
+  const rot = (x, n) => (x >>> n) | (x << (32 - n));
+  for (let blk = 0; blk < nblk; blk++) {
+    for (let t = 0; t < 16; t++) W[t] = dv.getUint32(blk * 64 + t * 4);
+    for (let t = 16; t < 64; t++) {
+      const s0 = rot(W[t - 15], 7) ^ rot(W[t - 15], 18) ^ (W[t - 15] >>> 3), s1 = rot(W[t - 2], 17) ^ rot(W[t - 2], 19) ^ (W[t - 2] >>> 10);
+      W[t] = (W[t - 16] + s0 + W[t - 7] + s1) >>> 0;
+    }
+    let a = H[0], b = H[1], c = H[2], d = H[3], e = H[4], f = H[5], g = H[6], h = H[7];
+    for (let t = 0; t < 64; t++) {
+      const t1 = (h + (rot(e, 6) ^ rot(e, 11) ^ rot(e, 25)) + ((e & f) ^ (~e & g)) + SHA_K[t] + W[t]) >>> 0;
+      const t2 = ((rot(a, 2) ^ rot(a, 13) ^ rot(a, 22)) + ((a & b) ^ (a & c) ^ (b & c))) >>> 0;
+      h = g; g = f; f = e; e = (d + t1) >>> 0; d = c; c = b; b = a; a = (t1 + t2) >>> 0;
+    }
+    H[0] += a; H[1] += b; H[2] += c; H[3] += d; H[4] += e; H[5] += f; H[6] += g; H[7] += h;
+  }
+  return [...H].map(x => x.toString(16).padStart(8, '0')).join('');
+}
+const kataOk = (kt, c) => kt && kt.kai === c.kai && kt.date === c.kuji && kt.rounds && typeof kt.rounds === 'object' && Number.isInteger(kt.players)
+  && (kt.out === undefined || (Array.isArray(kt.out) && kt.out.every(p => /^P[1-9]\d?$/.test(p) && Number(p.slice(1)) <= kt.players))) ? kt : null;
+function kujiRounds(kt, n4) {
+  const pn = p => Number(String(p).slice(1)), out = (Array.isArray(kt.out) ? kt.out : []).slice().sort((a, b) => pn(a) - pn(b));
+  const seed = kt.kai + '|' + kt.date + '|N4=' + n4, slot = {};
+  Array.from({ length: kt.players }, (_, i) => 'P' + (i + 1)).filter(p => !out.includes(p))
+    .map(p => ({ p, h: sha256hex(seed + '|' + p) })).sort((x, y) => (x.h < y.h ? -1 : x.h > y.h ? 1 : pn(x.p) - pn(y.p)))
+    .forEach((x, i) => { slot[i + 1] = x.p; });
+  const os = out.map((_, i) => kt.players - out.length + 1 + i);
+  out.forEach((p, i) => { slot[os[i]] = p; });
+  let bad = false;
+  const f = w => { if (!slot[w]) bad = true; return slot[w]; }, o = os.map(f), res = {};
+  Object.keys(kt.rounds).filter(k => /^\d+$/.test(k)).sort((a, b) => a - b).forEach(k => {
+    const r = kt.rounds[k] || {};
+    res[k] = { tables: (r.tables || []).map(t => ({ no: t.no, p: (t.w || []).map(f) })), rest: (r.rest || []).map(f) };
+    if (o.length) res[k].out = o;
+  });
+  return bad || !Object.keys(res).length ? null : res;
+}
+const gasN4 = (q, kt) => q && typeof q === 'object' && kt && q.date === kt.date && /^\d{4}$/.test(String(q.n4 || '')) ? String(q.n4) : '';
+function kujiKumi(c, kt, q) {
+  const n4 = kataOk(kt, c) ? gasN4(q, kt) : '', rs = n4 ? kujiRounds(kt, n4) : null;
+  return rs ? { kai: c.kai, from: 1, kuji: { date: kt.date, n4 }, rounds: rs, gas: true } : null;
+}
+function applyKuji() {
+  const g = CFG && KATA && !(KUMI0 && Object.keys(KUMI0.rounds || {}).length) && DATA && DATA.kai === CFG.kai ? kujiKumi(CFG, KATA, DATA.kuji) : null;
+  KUMI = g || KUMI0;
+}
+const kumiRound = r => (KUMI && KUMI.rounds && KUMI.rounds[r]) || null;
+function allPlayers() {
+  const s = new Set(Array.from({ length: CFG.players }, (_, i) => 'P' + (i + 1)));
+  Object.values(DATA.rounds || {}).forEach(rt => Object.values(rt || {}).forEach(rec => ((rec && rec.p) || []).forEach(p => s.add(p))));
+  return [...s].sort((a, b) => pnum(a) - pnum(b));
+}
+const heikin = () => !!(CFG && CFG.doten === 'heikin');
+const nenrei = () => !!(CFG && CFG.nenrei === true);
+const age = p => (nenrei() && Number.isInteger(AGERANK[p])) ? AGERANK[p] : null;
+function tieCmp(g) {
+  if (heikin()) return (a, b) => (b.n > 0) - (a.n > 0) || (a.n && b.n ? (a.pos * b.n - b.pos * a.n) || (a.last * b.n - b.last * a.n) : 0);
+  if (nenrei() && g.every(x => age(x.p) !== null)) return (a, b) => age(a.p) - age(b.p);
+  return null;
+}
+// 予選の順位（点数入力ページの prelimStats から、表に出す印を除いたもの）
+function prelimStats() {
+  const st = {};
+  const add = p => st[p] || (st[p] = { p, total: 0, n: 0, pos: 0, last: 0 });
+  allPlayers().forEach(add);
+  PRELIM.forEach(r => Object.values(recsOf(r)).forEach(rec => {
+    const res = calcTable(rec.raw);
+    (rec.p || []).forEach((p, i) => {
+      const x = add(p), v = res[i];
+      if (!v) return;
+      x.total += v.pts; x.n++;
+      x.pos += (v.rank + v.hi) * 6;
+      if (v.hi === MODE) x.last += 12 / (v.hi - v.rank + 1);
+    });
+  }));
+  const list = Object.values(st).sort((a, b) => b.total - a.total || pnum(a.p) - pnum(b.p));
+  const groups = [];
+  for (let i = 0; i < list.length;) {
+    let j = i; while (j + 1 < list.length && list[j + 1].total === list[i].total) j++;
+    const g = list.slice(i, j + 1), cmp = g.length > 1 ? tieCmp(g) : null;
+    if (cmp) g.sort((a, b) => cmp(a, b) || pnum(a.p) - pnum(b.p));
+    g.forEach((x, m) => { list[i + m] = x; });
+    groups.push({ g, cmp, i });
+    i = j + 1;
+  }
+  groups.forEach(({ g, cmp, i }) => g.forEach((x, m) => { const y = g[m - 1]; x.rank = y && (!cmp || cmp(y, x) === 0) ? y.rank : i + m + 1; }));
+  return list;
+}
+function junniSplit(n, mode) {
+  const k = Math.floor(n / mode), add = mode === 3 ? Math.min(n - k * mode, k) : 0;
+  return Array.from({ length: k }, (_, i) => mode + (i >= k - add ? 1 : 0));
+}
+// 決勝の卓と順位決定戦の卓（点数入力ページの finalMembers から、同点の知らせを除いたもの）
+function finalMembers() {
+  const rk = prelimStats(), T = CFG.final.tables, K = T * MODE;
+  const lastK = kumiRound(PRELIM[PRELIM.length - 1]);
+  const gone = (lastK && Array.isArray(lastK.out)) ? lastK.out : [];
+  const ok = rk.filter(x => !gone.includes(x.p));
+  const tables = Array.from({ length: T }, () => []);
+  ok.slice(0, K).forEach((x, i) => { const lap = Math.floor(i / T), pos = i % T; tables[lap % 2 ? T - 1 - pos : pos].push(x.p); });
+  const junniT = [];
+  if (junni()) {
+    const rest = ok.slice(K), sz = junniSplit(rest.length, MODE);
+    let i = 0;
+    sz.forEach((s, n) => { junniT.push({ no: T + n + 1, p: rest.slice(i, i + s).map(x => x.p), from: K + i + 1 }); i += s; });
+  }
+  return { rk, tables, junni: junniT };
+}
+// その半荘の卓（{no, label, p}）。予選は組み合わせ表（くじの会は型と当せん番号から）、決勝と順位決定戦は予選の順から
+function tablesOf(r) {
+  if (isFinal(r)) {
+    if (!FM) return [];
+    const fin = FM.tables.map((p, i) => ({ no: i + 1, label: CFG.final.tables > 1 ? '決勝 ' + (i + 1) + '卓' : '決勝卓', p }));
+    return String(r) === 'F1' && junni() ? fin.concat(FM.junni.map(j => ({ no: j.no, label: '順位決定戦 ' + j.from + '〜' + (j.from + j.p.length - 1) + '位', p: j.p }))) : fin;
+  }
+  const k = kumiRound(r);
+  return k && Array.isArray(k.tables) ? k.tables.map(t => ({ no: t.no, label: t.no + '卓', p: Array.isArray(t.p) ? t.p : [] })) : [];
+}
+const roundDone = r => { const n = tablesOf(r).length; return n > 0 && Object.keys(recsOf(r)).length >= n; };
+const prelimDone = () => PRELIM.length > 0 && PRELIM.every(r => roundDone(r) || isLocked(r));
+// 選べる半荘: 組み合わせが出た予選と、予選がそろった後の決勝（決勝の顔ぶれは予選の順位で決まるため）
+const roundsAvail = () => PRELIM.filter(r => tablesOf(r).length).concat(FINALS.length && prelimDone() ? FINALS : []);
+const tableOf = (r, t) => tablesOf(r).find(x => String(x.no) === String(t) && x.p.length === MODE) || null;
+// 開いたときに出す卓。自分の名前があれば、点数を送った最後の自分の卓の次の卓。なければ、点数がまだ来ていない最初の卓
+function autoPick() {
+  const rs = roundsAvail(), me = myName();
+  if (me) {
+    const mine = rs.map(r => ({ r, t: tablesOf(r).find(x => x.p.includes(me) && x.p.length === MODE) })).filter(x => x.t);
+    let last = -1; mine.forEach((x, i) => { if (recOf(x.r, x.t.no)) last = i; });
+    const x = mine[last + 1]; if (x) return { r: x.r, t: String(x.t.no) };
+  }
+  for (const r of rs) { if (isLocked(r)) continue; const t = tablesOf(r).find(x => x.p.length === MODE && !recOf(r, x.no)); if (t) return { r, t: String(t.no) }; }
+  const r = rs[rs.length - 1], t = r ? tablesOf(r).find(x => x.p.length === MODE) : null;
+  return t ? { r, t: String(t.no) } : null;
+}
+// その半荘で自分の卓、なければ点数がまだ来ていない最初の卓、なければ最初の卓
+function defaultTable(r) {
+  const ts = tablesOf(r).filter(x => x.p.length === MODE), me = myName();
+  const t = ts.find(x => me && x.p.includes(me)) || ts.find(x => !recOf(r, x.no)) || ts[0];
+  return t ? String(t.no) : '';
+}
+// 選んだ卓の中身。mode は han（この半荘のトップ）・fin（決勝の最後の半荘＝優勝）・jun（順位決定戦＝順位だけ）。
+// prev は前の決勝の半荘のポイントの合計（fin だけ。0.1単位）、prk は予選の順位（fin・jun）。miss は前の決勝の半荘の点数がまだ来ていない
+function tblCtx() {
+  if (SRC !== 'tbl' || !TSEL.r) return null;
+  const r = TSEL.r, t = TSEL.t, x = tableOf(r, t);
+  if (!x) return null;
+  const mode = isJunni(r, t) ? 'jun' : (isFinal(r) && FINALS.length > 1 && r === FINALS[FINALS.length - 1]) ? 'fin' : 'han';
+  const pr = {}; if (FM && mode !== 'han') FM.rk.forEach(z => { if (z.n > 0) pr[z.p] = z.rank; });
+  const prk = x.p.map(p => mode === 'han' ? null : (pr[p] || null));
+  let miss = false;
+  const prev = x.p.map(p => {
+    if (mode !== 'fin') return 0;
+    let s = 0;
+    FINALS.slice(0, FINALS.indexOf(r)).forEach(f => {
+      const hit = Object.entries(recsOf(f)).find(([tt, rc]) => !isJunni(f, tt) && rc && (rc.p || []).includes(p));
+      const v = hit ? calcTable(hit[1].raw)[hit[1].p.indexOf(p)] : null;
+      if (v) s += v.pts; else miss = true;
+    });
+    return s;
+  });
+  return { r, t, p: x.p, mode, prk, prev, miss, label: roundLabel(r) + '・' + x.label };
 }
 
 // ---- 入力 ----
 // 画面の行は、いまの風の順（東家＝親・南家・西家・北家）。計算は起家からの席の順で、オーラスの親は最後の席。画面の行 u ↔ 計算の席 (u + MODE - 1) % MODE
-const eOf = u => (u + MODE - 1) % MODE, uOf = e => (e + 1) % MODE;
+// 卓を選んだとき（SRC が tbl）は、画面の行は対戦表の並び。親（OYA＝行の番号）を最後の席にし、ほかの3人は行の順（席は分からない。0.1 の端数は seatPerms で全部試す）
+const uOf = e => (e + 1) % MODE;
 const SAVE_KEY = 'halukai:oras:' + G;
 let MODEV = 'han', HONBAV = 0, KYOTAKUV = 0;
+// SRC: tbl（対戦表から卓を選ぶ）／hand（手で入れる）。TSEL は選んだ半荘と卓、OYA は親の行
+let SRC = 'hand', TSEL = { r: '', t: '' }, OYA = null, SAVED = null;
+function tSeatHtml(T, i) {
+  const p = T.p[i], n = esc(dn(p)), me = myName();
+  const info = T.mode === 'fin' ? '1半荘目 ' + (T.miss ? '？' : fpt(T.prev[i]) + 'pt') + '・予選' + (T.prk[i] || '？') + '位' : T.mode === 'jun' ? '予選' + (T.prk[i] || '？') + '位' : '';
+  return '<div class="seat t" data-p="' + esc(p) + '" data-nm="' + n + '"><div class="tn">' + n + (p === me ? '<span class="tag">あなた</span>' : '') + '<span class="tag oya"' + (OYA === i ? '' : ' hidden') + '>親</span>'
+    + (info ? '<span class="small tinfo">' + info + '</span>' : '') + '</div>'
+    + '<div class="numl"><button type="button" class="sign" aria-pressed="false" aria-label="' + n + 'の点棒をマイナスにする">−</button>'
+    + '<input type="number" class="raw" inputmode="numeric" step="1" min="-2000" max="9999" placeholder="例 253" aria-label="' + n + 'の点棒（百点単位）"><span class="unit">00点</span><span class="autol" hidden>合計から</span></div></div>';
+}
 function seatHtml(u) {
   const w = WINDS[u];
   return '<div class="seat" data-u="' + u + '"><div class="wind">' + w + '<span class="ie">家</span>' + (u === 0 ? '<span class="oya">親</span>' : '') + '</div>'
     + '<input type="text" class="nm" maxlength="12" placeholder="名前（なくてもよい）" aria-label="' + w + '家の名前" autocomplete="off">'
     + '<div class="numl"><button type="button" class="sign" aria-pressed="false" aria-label="' + w + '家の点棒をマイナスにする">−</button>'
-    + '<input type="number" class="raw" inputmode="numeric" step="1" min="-2000" max="9999" placeholder="例 253" aria-label="' + w + '家の点棒（百点単位）"><span class="unit">00点</span></div>'
+    + '<input type="number" class="raw" inputmode="numeric" step="1" min="-2000" max="9999" placeholder="例 253" aria-label="' + w + '家の点棒（百点単位）"><span class="unit">00点</span><span class="autol" hidden>合計から</span></div>'
     + '<div class="numl fin"><span class="lab">1半荘目</span><button type="button" class="sign" aria-pressed="false" aria-label="' + w + '家の1半荘目をマイナスにする">−</button>'
     + '<input type="number" class="prev" inputmode="decimal" step="0.1" min="-999" max="999" placeholder="例 23.4" aria-label="' + w + '家の決勝1半荘目のポイント"><span class="unit">pt</span>'
     + '<select class="prk" aria-label="' + w + '家の予選の順位"><option value="">予選 ?位</option>' + Array.from({ length: MODE }, (_, k) => '<option value="' + (k + 1) + '">予選' + (k + 1) + '位</option>').join('') + '</select></div></div>';
@@ -292,33 +535,71 @@ function numOf(inp, scale) {
   const neg = inp.parentNode.querySelector('.sign').getAttribute('aria-pressed') === 'true';
   return neg ? -Math.abs(r) : r;
 }
+// 行ごとの中身（行の順）。点棒が1人だけ空で、ほかの人がそろっていれば、その人は合計（持ち点×人数−供託）から出す（2026-12-19 主催「極力自分で入れなくていい」）
 function readAll() {
-  const rows = Array.from(document.querySelectorAll('#seats .seat'));
-  return rows.map(r => {
-    const raw = numOf(r.querySelector('.raw'), 1), prev = numOf(r.querySelector('.prev'), 10), pv = r.querySelector('.prk').value;
-    r.querySelector('.raw').classList.toggle('bad', Number.isNaN(raw) || (raw !== null && (raw < -2000 || raw > 9999)));
-    r.querySelector('.prev').classList.toggle('bad', Number.isNaN(prev));
-    return { nm: r.querySelector('.nm').value.trim(), raw, prev, prk: pv ? Number(pv) : null };
+  const els = Array.from(document.querySelectorAll('#seats .seat'));
+  const rows = els.map(r => {
+    const ri = r.querySelector('.raw'), pe = r.querySelector('.prev'), pk = r.querySelector('.prk'), ne = r.querySelector('.nm');
+    const raw = numOf(ri, 1), prev = pe ? numOf(pe, 10) : null;
+    ri.classList.toggle('bad', Number.isNaN(raw) || (raw !== null && (raw < -2000 || raw > 9999)));
+    if (pe) pe.classList.toggle('bad', Number.isNaN(prev));
+    ri.classList.remove('auto'); ri.placeholder = '例 253';
+    const al = r.querySelector('.autol'); if (al) al.hidden = true;
+    return { nm: ne ? ne.value.trim() : (r.dataset.nm || ''), raw, prev, prk: pk && pk.value ? Number(pk.value) : null, auto: false };
   });
+  const emp = rows.map((x, i) => x.raw === null ? i : -1).filter(i => i >= 0);
+  if (emp.length === 1 && rows.every((x, i) => i === emp[0] || (Number.isInteger(x.raw) && x.raw >= -2000 && x.raw <= 9999))) {
+    const i = emp[0], v = (CFG.start * MODE - KYOTAKUV * 1000) / 100 - rows.reduce((a, x, k) => a + (k === i ? 0 : x.raw), 0);
+    if (Number.isInteger(v) && v >= -2000 && v <= 9999) {
+      const ri = els[i].querySelector('.raw');
+      rows[i].raw = v; rows[i].auto = true;
+      ri.classList.add('auto'); ri.placeholder = (v < 0 ? '−' : '') + Math.abs(v);
+      const al = els[i].querySelector('.autol'); if (al) al.hidden = false;
+    }
+  }
+  return rows;
 }
+// 覚える中身: 手で入れた行（rows）と、選んだ卓（r・t）・親（oya＝P番号）・点棒（traw＝P番号ごと）。いまの形の分だけ書き換え、もう片方は残す
 function save() {
   try {
-    const rows = Array.from(document.querySelectorAll('#seats .seat')).map(r => ({
+    let s = null;
+    try { s = JSON.parse(localStorage.getItem(SAVE_KEY)); } catch (e) { s = null; }
+    if (!s || typeof s !== 'object' || s.kai !== CFG.kai || s.mode !== MODE) s = { kai: CFG.kai, mode: MODE };
+    Object.assign(s, { m: MODEV, honba: HONBAV, kyotaku: KYOTAKUV, src: SRC });
+    const els = Array.from(document.querySelectorAll('#seats .seat'));
+    if (SRC === 'hand') s.rows = els.map(r => ({
       nm: r.querySelector('.nm').value, raw: r.querySelector('.raw').value, prev: r.querySelector('.prev').value, prk: r.querySelector('.prk').value,
       rn: r.querySelectorAll('.sign')[0].getAttribute('aria-pressed') === 'true', pn: r.querySelectorAll('.sign')[1].getAttribute('aria-pressed') === 'true'
     }));
-    localStorage.setItem(SAVE_KEY, JSON.stringify({ kai: CFG.kai, mode: MODE, m: MODEV, honba: HONBAV, kyotaku: KYOTAKUV, rows }));
+    else {
+      const T = tblCtx();
+      s.r = TSEL.r; s.t = TSEL.t; s.oya = T && OYA !== null ? T.p[OYA] : '';
+      s.traw = {}; els.forEach(r => { s.traw[r.dataset.p] = { v: r.querySelector('.raw').value, n: r.querySelector('.sign').getAttribute('aria-pressed') === 'true' }; });
+    }
+    SAVED = s;
+    localStorage.setItem(SAVE_KEY, JSON.stringify(s));
   } catch (e) {}
 }
-function restore() {
+function readSaved() {
   let s = null;
   try { s = JSON.parse(localStorage.getItem(SAVE_KEY)); } catch (e) { s = null; }
-  if (!s || typeof s !== 'object' || s.mode !== MODE || !Array.isArray(s.rows) || s.rows.length !== MODE) return;
   // 前の回の入力は、名前だけでなく全部使わない
-  if (s.kai !== CFG.kai) return;
-  MODEV = s.m === 'fin' ? 'fin' : 'han';
-  HONBAV = Number.isInteger(s.honba) && s.honba >= 0 && s.honba <= 20 ? s.honba : 0;
-  KYOTAKUV = Number.isInteger(s.kyotaku) && s.kyotaku >= 0 && s.kyotaku <= 20 ? s.kyotaku : 0;
+  return s && typeof s === 'object' && s.mode === MODE && s.kai === CFG.kai ? s : null;
+}
+// 選んだ卓の親と点棒を戻す（覚えた卓と同じときだけ）
+function restoreTbl(s) {
+  const T = tblCtx();
+  if (!s || !T || s.r !== TSEL.r || s.t !== TSEL.t) return;
+  const i = T.p.indexOf(s.oya); OYA = i >= 0 ? i : null;
+  document.querySelectorAll('#seats .seat').forEach(r => {
+    const x = s.traw && s.traw[r.dataset.p];
+    if (!x || typeof x !== 'object') return;
+    r.querySelector('.raw').value = typeof x.v === 'string' ? x.v : '';
+    r.querySelector('.sign').setAttribute('aria-pressed', x.n === true ? 'true' : 'false');
+  });
+}
+function restore(s) {
+  if (!s || !Array.isArray(s.rows) || s.rows.length !== MODE) return;
   document.querySelectorAll('#seats .seat').forEach((r, u) => {
     const x = s.rows[u] || {};
     r.querySelector('.nm').value = typeof x.nm === 'string' ? x.nm.slice(0, 12) : '';
@@ -338,20 +619,27 @@ function setMode(m) {
 // ---- 出す ----
 const nameOf = (rows, u) => rows[u].nm || WINDS[u] + '家';
 function render() {
-  const rows = readAll(), fin = MODEV === 'fin';
+  const tb = SRC === 'tbl', T = tb ? tblCtx() : null;
   $('honba').textContent = HONBAV; $('kyotaku').textContent = KYOTAKUV;
-  $('outttl').textContent = fin ? '優勝（2半荘の合計で1位）に要るアガリ' : 'トップに要るアガリ';
-  const out = $('out'), lack = rows.filter(r => r.raw === null).length;
-  // 点棒の合計（供託を入れて、持ち点×人数になるはず）
-  const sumEl = $('sum');
+  const out = $('out'), sumEl = $('sum');
+  if (tb && !T) { sumEl.innerHTML = ''; out.innerHTML = '<div class="hint">卓を選ぶと、ここに出ます。</div>'; return; }
+  const rows = readAll(), M = tb ? T.mode : MODEV, fin = M === 'fin', jun = M === 'jun';
+  if (tb) rows.forEach((x, i) => { x.prev = T.prev[i]; x.prk = T.prk[i]; });
+  const who = u => tb ? rows[u].nm : nameOf(rows, u);
+  $('outttl').textContent = fin ? '優勝（2半荘の合計で1位）に要るアガリ' : jun ? 'トップに要るアガリ（同点なら予選の順位）' : 'トップに要るアガリ';
+  const lack = rows.filter(r => r.raw === null).length;
+  // 点棒の合計（供託を入れて、持ち点×人数になるはず）。1人を合計から出したときは、その人の点を知らせる
   if (!lack && rows.every(r => !Number.isNaN(r.raw))) {
-    const sum = rows.reduce((a, r) => a + r.raw * 100, 0) + KYOTAKUV * 1000, want = CFG.start * MODE;
-    sumEl.innerHTML = sum === want ? '<p class="small">合計 ' + fmt(sum) + '点（供託を入れて）。合っています。</p>'
+    const au = rows.findIndex(r => r.auto), sum = rows.reduce((a, r) => a + r.raw * 100, 0) + KYOTAKUV * 1000, want = CFG.start * MODE;
+    sumEl.innerHTML = au >= 0 ? '<p class="small">' + esc(who(au)) + 'の点棒は、合計から ' + fmt(rows[au].raw * 100) + '点 と出しました（違うときは入れてください）。</p>'
+      : sum === want ? '<p class="small">合計 ' + fmt(sum) + '点（供託を入れて）。合っています。</p>'
       : '<p class="warn">合計が ' + fmt(sum) + '点です（供託を入れて ' + fmt(want) + '点のはず）。点棒か供託を確かめてください。</p>';
   } else sumEl.innerHTML = '';
   if (rows.some(r => Number.isNaN(r.raw) || (r.raw !== null && (r.raw < -2000 || r.raw > 9999)))) { out.innerHTML = '<p class="warn">点棒は百点単位の整数で入れてください（25,300点なら 253）。</p>'; return; }
-  if (lack) { out.innerHTML = '<div class="hint">' + MODE + '人の点棒を入れると、ここに出ます（あと' + lack + '人）。</div>'; return; }
-  if (fin) {
+  if (lack) { out.innerHTML = '<div class="hint">点棒を入れると、ここに出ます（あと' + lack + '人。' + (MODE - 1) + '人入れると、残りの1人は合計から出します）。</div>'; return; }
+  if (tb && OYA === null) { out.innerHTML = '<div class="hint">上で親をタップすると、ここに出ます。</div>'; return; }
+  if (fin && tb && T.miss) { out.innerHTML = '<p class="warn">決勝1半荘目の点数がまだ送られていません。<a href="../score/' + (G === 'halu' ? '' : '?g=' + encodeURIComponent(G)) + '">点数入力</a>から送ると、ここに出ます。</p>'; return; }
+  if (fin && !tb) {
     if (rows.some(r => Number.isNaN(r.prev))) { out.innerHTML = '<p class="warn">1半荘目のポイントは、小数1桁までの数で入れてください（例 23.4）。</p>'; return; }
     const pl = rows.filter(r => r.prev === null).length;
     if (pl) { out.innerHTML = '<div class="hint">決勝1半荘目のポイントを入れると、ここに出ます（あと' + pl + '人）。ポイントは対戦結果（点数入力）のページで見られます。</div>'; return; }
@@ -360,67 +648,77 @@ function render() {
     if (Array.isArray(CFG.uma) && CFG.uma.reduce((a, x) => a + x, 0) === 0 && ps !== 0)
       sumEl.innerHTML += '<p class="warn">1半荘目のポイントの合計が ' + fpt(ps) + ' です（' + MODE + '人の合計は 0.0 になるはず）。打ち間違いがないか確かめてください。</p>';
   }
-  // 計算は起家からの席の順
+  // 計算は起家からの席の順で、オーラスの親は最後の席。E[e]＝計算の席 e の行。手で入れたときは風の順（南家が起家）、卓を選んだときは親のほかの3人を行の順に並べ、親を最後に
+  const oyaRow = tb ? OYA : 0;
+  const E = tb ? rows.map((_, i) => i).filter(i => i !== oyaRow).concat([oyaRow]) : Array.from({ length: MODE }, (_, e) => uOf(e));
   const st = {
-    raw: Array.from({ length: MODE }, (_, e) => rows[uOf(e)].raw * 100),
-    prev: Array.from({ length: MODE }, (_, e) => fin ? rows[uOf(e)].prev : 0),
-    prk: Array.from({ length: MODE }, (_, e) => rows[uOf(e)].prk),
-    honba: HONBAV, kyotaku: KYOTAKUV
+    raw: E.map(u => rows[u].raw * 100), prev: E.map(u => fin ? rows[u].prev : 0), prk: E.map(u => rows[u].prk),
+    honba: HONBAV, kyotaku: KYOTAKUV, pris: tb && fin ? seatPerms() : [null]
   };
-  const d = MODE - 1;
+  const d = MODE - 1, me = tb ? myName() : '';
+  const rankJ = w => 1 + st.raw.filter((v, i) => i !== w && (v > st.raw[w] || (v === st.raw[w] && st.prk[i] !== null && st.prk[w] !== null && st.prk[i] < st.prk[w]))).length;
   // いまの並び（この点棒で終わったら。供託は入れない）
   let order;
-  const T0 = fin ? totalsOf(st.raw, st) : null;
-  if (fin) order = T0.slice().sort((a, b) => b.total - a.total || (a.i === b.i ? 0 : beats(a, b, st.prk) ? -1 : beats(b, a, st.prk) ? 1 : a.i - b.i)).map(x => x.i);
-  else order = st.raw.map((raw, i) => ({ raw, i })).sort((a, b) => b.raw - a.raw || uOf(a.i) - uOf(b.i)).map(x => x.i);
-  let h = '', anyTie = false;
-  order.forEach((w, k) => {
-    const u = uOf(w), oya = w === d;
-    const hows = ['tsumo'].concat(Array.from({ length: MODE }, (_, i) => i).filter(i => i !== w).sort((a, b) => uOf(a) - uOf(b)));
+  const T0 = fin ? totalsOf(st.raw, st, st.pris[0]) : null;
+  if (fin) order = T0.slice().sort((a, b) => b.total - a.total || (a.i === b.i ? 0 : beats(a, b, st.prk) ? -1 : beats(b, a, st.prk) ? 1 : E[a.i] - E[b.i])).map(x => x.i);
+  else if (jun) order = st.raw.map((raw, i) => i).sort((a, b) => rankJ(a) - rankJ(b) || E[a] - E[b]);
+  else order = st.raw.map((raw, i) => ({ raw, i })).sort((a, b) => b.raw - a.raw || E[a.i] - E[b.i]).map(x => x.i);
+  let anyTie = false;
+  const cards = order.map((w, k) => {
+    const u = E[w], oya = w === d;
+    const hows = ['tsumo'].concat(Array.from({ length: MODE }, (_, i) => i).filter(i => i !== w).sort((a, b) => E[a] - E[b]));
     const cs = hows.map(how => {
-      const kind = (oya ? 'o' : 'k') + (how === 'tsumo' ? 't' : 'r');
-      const c = fin ? condOf(b => champBy(st, w, how, b), how === 'tsumo') : condOf(b => topBy(st, w, how, b, false), how === 'tsumo');
-      const t = fin ? null : condOf(b => topBy(st, w, how, b, true), how === 'tsumo');
+      const kind = (oya ? 'o' : 'k') + (how === 'tsumo' ? 't' : 'r'), ts = how === 'tsumo';
+      const c = fin ? condOf(b => champBy(st, w, how, b), ts) : jun ? condOf(b => topJ(st, w, how, b), ts) : condOf(b => topBy(st, w, how, b, false), ts);
+      const t = fin || jun ? null : condOf(b => topBy(st, w, how, b, true), ts);
       return { how, kind, c, t };
     });
     // 見出し: 名前・風・いまの順位
     let now;
     if (fin) {
-      const me = T0[w], top = T0[order[0]], gap = top.total - me.total;
-      now = '点棒 ' + fmt(st.raw[w]) + '点 ／ 1半荘目 ' + fpt(st.prev[w]) + ' ＋ この半荘 ' + fpt(me.hpts) + '（いま終われば）＝ <b>総合 ' + fpt(me.total) + '</b>'
+      const m = T0[w], top = T0[order[0]], gap = top.total - m.total;
+      now = '点棒 ' + fmt(st.raw[w]) + '点 ／ 1半荘目 ' + fpt(st.prev[w]) + ' ＋ この半荘 ' + fpt(m.hpts) + '（いま終われば）＝ <b>総合 ' + fpt(m.total) + '</b>'
         + '<br>いま総合' + (k + 1) + '位' + (k ? (gap ? '（1位まで ' + pt1(gap) + 'pt）' : '（1位と同点）') : '');
     } else {
-      // 同じ点棒の人は同じ順位（「同点2位」など）
-      const gap = st.raw[order[0]] - st.raw[w], rk = 1 + st.raw.filter(v => v > st.raw[w]).length, same = st.raw.filter(v => v === st.raw[w]).length > 1;
-      now = '<b>' + fmt(st.raw[w]) + '点</b> ／ いま' + (same ? '同点' : '') + rk + '位' + (gap ? '（トップまで ' + fmt(gap) + '点）' : '');
+      // 同じ点棒の人は同じ順位（「同点2位」など）。順位決定戦は、同じ点棒なら予選の順位
+      const gap = st.raw[order[0]] - st.raw[w], same = st.raw.filter(v => v === st.raw[w]).length > 1;
+      const rk = jun ? rankJ(w) : 1 + st.raw.filter(v => v > st.raw[w]).length;
+      now = '<b>' + fmt(st.raw[w]) + '点</b> ／ いま' + (same && !jun ? '同点' : '') + rk + '位' + (gap ? '（トップまで ' + fmt(gap) + '点）' : '');
     }
-    const r1 = fin ? k === 0 : st.raw[w] === st.raw[order[0]];
-    h += '<div class="card res"><div class="hd"><span class="who">' + esc(nameOf(rows, u)) + '</span>' + (rows[u].nm ? '<span class="tag">' + WINDS[u] + '家</span>' : '') + (oya ? '<span class="tag oya">親</span>' : '') + (r1 ? '<span class="tag r1">いま1位</span>' : '') + '</div>'
+    const r1 = fin || jun ? k === 0 : st.raw[w] === st.raw[order[0]];
+    const tags = tb ? (T.p[u] === me ? '<span class="tag">あなた</span>' : '') : (rows[u].nm ? '<span class="tag">' + WINDS[u] + '家</span>' : '');
+    let h = '<div class="card res"><div class="hd"><span class="who">' + esc(who(u)) + '</span>' + tags + (oya ? '<span class="tag oya">親</span>' : '') + (r1 ? '<span class="tag r1">いま1位</span>' : '') + '</div>'
       + '<div class="now">' + now + '</div>';
     const goal = fin ? '優勝' : 'トップ';
     if (cs.every(y => y.c.any)) h += '<p class="allok">アガれば、どの手でも' + goal + '</p>';
-    else if (cs.every(y => y.c.none) && (fin || cs.every(y => y.t.none))) h += '<p class="allng">この局のアガリでは' + goal + 'に届きません（ダブル役満でも）</p>';
+    else if (cs.every(y => y.c.none) && (fin || jun || cs.every(y => y.t.none))) h += '<p class="allng">この局のアガリでは' + goal + 'に届きません（ダブル役満でも）</p>';
     else {
       h += '<ul class="ways">' + cs.map(({ how, kind, c, t }) => {
-        const hu = uOf(how), wl = WINDS[hu] + '家' + (how === d ? '・親' : '') + 'から';
-        const what = how === 'tsumo' ? 'ツモ' : rows[hu].nm ? esc(rows[hu].nm) + '<span class="small">' + wl + '</span>' : wl;
+        const hu = E[how];
+        const what = how === 'tsumo' ? 'ツモ' : tb ? esc(who(hu)) + '<span class="small">' + (how === d ? '（親）' : '') + 'から</span>'
+          : (wl => rows[hu].nm ? esc(rows[hu].nm) + '<span class="small">' + wl + '</span>' : wl)(WINDS[hu] + '家' + (how === d ? '・親' : '') + 'から');
         const need = c.any ? '<b class="need any">どの手でも</b>' : c.none ? '<b class="need none">届かない</b>' : '<b class="need">' + payText(kind, c.b) + ' 以上</b>';
         const notes = [];
         if (c.none) notes.push('ダブル役満でも足りません');
         else if (!c.any) notes.push('目安 ' + c.hint + 'から' + (c.gap.length ? '（ただし ' + c.gap.map(b => payText(kind, b)).join('・') + ' では届きません）' : ''));
-        // 同点のトップ（この半荘のトップのときだけ）。分け方は予選・決勝と順位決定戦で違うので、下の※で書く
-        const tb = tieNoteB(c, t, how === 'tsumo');
-        if (tb !== null) { notes.push(payText(kind, tb) + ' なら同点トップ ※'); anyTie = true; }
+        // 同点のトップ（この半荘のトップのときだけ）。分け方は下の※で書く
+        const tbB = tieNoteB(c, t, how === 'tsumo');
+        if (tbB !== null) { notes.push(payText(kind, tbB) + ' なら同点トップ ※'); anyTie = true; }
         return '<li><span class="how">' + what + '</span><span>' + need + notes.map(s => '<span class="small">' + s + '</span>').join('') + '</span></li>';
       }).join('') + '</ul>';
     }
     // 予選の時間切れの局は「規定時間が来た局で終わり、その局は最後まで打ちます」（rule4.html 2章「時間制限」）。トップの判定は点棒だけなので、計算は南4局と同じ
     if (oya) h += '<p class="onote">' + (fin ? '親は、アガってこの半荘のトップ（同点も）なら終われます。総合1位でも、この半荘のトップでなければ続きます。'
+      : jun ? '親は、南4局なら、アガってトップでアガリやめできます（同点なら予選の順位で決めます）。トップでなければ続きます。'
       : '親は、南4局なら、アガってトップ（同点も）でアガリやめできます。トップでなければ続きます。予選の時間切れの局は、ルールのとおり、その局で終わります。') + '</p>';
-    h += '</div>';
+    return { u, h: h + '</div>' };
   });
-  if (anyTie) h += '<p class="small">※ 同点トップ: 予選と決勝1半荘目は、順位点を分けます。順位決定戦は、予選の順位が上の人が上です（予選の順位が下の人は、単独トップが要ります）。</p>';
-  out.innerHTML = h;
+  // 自分（トップで選んだ名前）が卓にいれば、自分の条件を一番上に出し、ほかの人はたたむ
+  const mi = tb && me ? cards.findIndex(c => T.p[c.u] === me) : -1;
+  let html = mi < 0 ? cards.map(c => c.h).join('')
+    : cards[mi].h + '<details class="others"><summary>ほかの' + (MODE - 1) + '人の条件</summary>' + cards.filter((_, i) => i !== mi).map(c => c.h).join('') + '</details>';
+  if (anyTie) html += '<p class="small">※ 同点トップ: ' + (tb ? '順位点を分けます。' : '予選と決勝1半荘目は、順位点を分けます。順位決定戦は、予選の順位が上の人が上です（予選の順位が下の人は、単独トップが要ります）。') + '</p>';
+  out.innerHTML = html;
 }
 // 同点トップの添え書きに出す手の基本点（この半荘のトップのときだけ。出さないなら null）。単独のトップに要る手より小さく、ちょうど同点になる一番小さい手。
 // 同点の判定がどの手でも真（t.any）なら、一番小さい手がちょうど同点（単独のトップには届かないので）。前は t.any のとき添え書きが出なかった（2026-12-19 のレビュー）
@@ -434,13 +732,66 @@ function notesText() {
   return '点は早見表の点（本場を足す前）です。本場（ロン' + fmt(hb.ron) + '点・ツモ1人' + fmt(hb.tsumo) + '点）と供託は、計算に入れてあります。'
     + 'リーチをかけてアガると、出したリーチ棒は戻るので、要る点は同じです（リーチで1翻増えます）。'
     + '入れていないもの: 流局（ノーテン罰符）・ほかの人どうしのアガリ・ダブロン・これから出るリーチ棒。'
-    + '決勝の総合が同点なら、予選の順位が上の人が上です（予選の順位を入れていない人との同点は、届かない側で数えます）。' + o + 'で親が連荘したら、点棒と本場を入れ直せば使えます。';
+    + '決勝の総合が同点なら、予選の順位が上の人が上です（予選の順位が分からない人との同点は、届かない側で数えます）。'
+    + (SRC === 'tbl' ? '卓を選んだときは、名前・予選の順位・決勝1半荘目のポイントを、送られた点数から出します。席は分からないので、同点で割り切れない0.1ptは、届かない側で数えます。' : '')
+    + o + 'で親が連荘したら、点棒と本場を入れ直せば使えます。';
+}
+
+// ---- 卓を選ぶ ----
+// 半荘の欄: 選べる半荘と「手で入れる」。卓の欄: その半荘の卓（名前つき）。対戦表を読めないときは「手で入れる」だけ
+function fillPick() {
+  const qr = $('qround'), rs = roundsAvail();
+  qr.innerHTML = '';
+  if (SRC === 'tbl' && !rs.includes(TSEL.r)) qr.appendChild(new Option(DATA_BUSY ? '対戦表を読み込み中…' : '半荘を選んでください', ''));
+  rs.forEach(r => qr.appendChild(new Option(roundLabel(r) + (roundDone(r) ? '（送信済み）' : ''), r)));
+  qr.appendChild(new Option('手で入れる（卓を選ばない）', 'hand'));
+  qr.value = SRC === 'tbl' ? (rs.includes(TSEL.r) ? TSEL.r : '') : 'hand';
+  fillTables();
+}
+function fillTables() {
+  const qt = $('qtable');
+  qt.innerHTML = '';
+  if (SRC !== 'tbl') return;
+  tablesOf(TSEL.r).filter(x => x.p.length === MODE).forEach(x => qt.appendChild(new Option(x.label + '（' + x.p.map(dn).join('・') + '）' + (recOf(TSEL.r, x.no) ? '・送信済み' : ''), String(x.no))));
+  qt.value = TSEL.t;
+}
+// 形（卓を選ぶ／手で入れる）に合わせて、席の欄・親の欄・説明を作り直す
+function applySrc() {
+  const tb = SRC === 'tbl', box = $('seats'), o = MODE === 4 ? '南4局' : '南3局';
+  document.body.classList.toggle('src-tbl', tb);
+  const T = tblCtx();
+  if (tb) box.innerHTML = T ? T.p.map((_, i) => tSeatHtml(T, i)).join('') : '';
+  else box.innerHTML = Array.from({ length: MODE }, (_, u) => seatHtml(u)).join('');
+  box.hidden = tb && !T;
+  // PC のホイールで数が変わらないように、回したら欄から抜ける（点数入力ページと同じ）
+  box.querySelectorAll('input[type=number]').forEach(inp => inp.addEventListener('wheel', () => { if (document.activeElement === inp) inp.blur(); }, { passive: true }));
+  $('oyabox').hidden = !T;
+  fillOyas();
+  setMode(MODEV);
+  $('how').textContent = o + 'と、予選の時間切れで最後になった局で使えます。'
+    + (tb ? '名前は対戦表から出しています。00は打ちません（25,300点 → 253）。' + (MODE - 1) + '人入れると、残りの1人は合計から出します。'
+      : 'いまの風の順に入れます（親が東家）。00は打ちません（25,300点 → 253）。名前は空でもかまいません。')
+    + 'マイナスは「−」ボタンで付けます。入れた中身は、この端末にだけ残ります。';
+  $('notes').textContent = notesText();
+}
+function fillOyas() {
+  const T = tblCtx(), me = myName();
+  $('oyas').innerHTML = T ? T.p.map((p, i) => '<button type="button" data-i="' + i + '" aria-pressed="' + (OYA === i) + '">' + esc(dn(p)) + (p === me ? '<small>あなた</small>' : '') + '</button>').join('') : '';
+  document.querySelectorAll('#seats .seat.t').forEach((r, i) => { const g = r.querySelector('.tag.oya'); if (g) g.hidden = OYA !== i; });
+}
+// 卓を変えたら、親と点棒は消す（本場・供託は残す）
+function pickTable(r, t) {
+  if (r === 'hand') SRC = 'hand';
+  else { SRC = 'tbl'; TSEL = { r, t: t || defaultTable(r) }; }
+  OYA = null;
+  fillPick(); applySrc();
+  if (SRC === 'hand') restore(SAVED);
+  render(); save();
 }
 
 // ---- 動き ----
 function bind() {
   const box = $('seats');
-  box.innerHTML = Array.from({ length: MODE }, (_, u) => seatHtml(u)).join('');
   box.addEventListener('input', () => { render(); save(); });
   box.addEventListener('change', () => { render(); save(); });
   box.addEventListener('click', ev => {
@@ -449,8 +800,14 @@ function bind() {
     b.setAttribute('aria-pressed', String(b.getAttribute('aria-pressed') !== 'true'));
     render(); save();
   });
-  // PC のホイールで数が変わらないように、回したら欄から抜ける（点数入力ページと同じ）
-  box.querySelectorAll('input[type=number]').forEach(inp => inp.addEventListener('wheel', () => { if (document.activeElement === inp) inp.blur(); }, { passive: true }));
+  $('oyas').addEventListener('click', ev => {
+    const b = ev.target.closest('button[data-i]');
+    if (!b) return;
+    OYA = Number(b.dataset.i); fillOyas(); render(); save();
+  });
+  $('qround').addEventListener('change', () => pickTable($('qround').value));
+  $('qtable').addEventListener('change', () => pickTable(TSEL.r, $('qtable').value));
+  $('reload').addEventListener('click', () => loadData(true));
   document.querySelectorAll('.stp button').forEach(b => b.addEventListener('click', () => {
     const k = b.dataset.k, dv = Number(b.dataset.d);
     if (k === 'honba') HONBAV = Math.max(0, Math.min(20, HONBAV + dv)); else KYOTAKUV = Math.max(0, Math.min(20, KYOTAKUV + dv));
@@ -487,22 +844,100 @@ function pageLinks(c) {
 }
 function setup(msg) { $('setup').textContent = msg; $('setup').hidden = !msg; }
 const bust = u => u + (u.includes('?') ? '&' : '?') + 't=' + Date.now();
+async function getJson(u) { const r = await fetch(bust(u), { cache: 'no-store' }); if (!r.ok) throw new Error('http ' + r.status); return r.json(); }
+// 受け口を読む（点数入力ページの getApi と同じ。読めなかったら少し待って、あと2回まで。1回は15秒で打ち切る）
+async function getApi(u) {
+  for (let i = 0; ; i++) {
+    const ac = typeof AbortController === 'function' ? new AbortController() : null, tm = ac ? setTimeout(() => ac.abort(), 15000) : 0;
+    try {
+      const r = await fetch(bust(u), ac ? { cache: 'no-store', signal: ac.signal } : { cache: 'no-store' });
+      if (!r.ok) throw new Error('http ' + r.status);
+      return await r.json();
+    } catch (e) {
+      if (i >= 2) throw e;
+      await new Promise(res => setTimeout(res, 2000 * (i + 1)));
+    } finally { clearTimeout(tm); }
+  }
+}
+// 組み合わせ表・くじの型・受け口を読んで、卓を選べるようにする。again は「対戦表を読み直す」（選んでいる卓がまだあれば、入力はそのまま）
+let DATA_BUSY = false;
+async function loadData(again) {
+  if (DATA_BUSY) return;
+  const msg = $('pickmsg'), c = CFG;
+  if (!API || !Number.isInteger(c.players) || !(Number(c.prelim) > 0)) { msg.textContent = '対戦表がない会なので、手で入れてください。'; $('reload').hidden = true; if (!again) { SRC = 'hand'; fillPick(); applySrc(); restore(SAVED); render(); } return; }
+  DATA_BUSY = true; msg.textContent = '対戦表を読み込んでいます…';
+  if (!again) fillPick();
+  try {
+    const kp = getJson('../' + CONF + 'kumiawase.json').catch(() => null);
+    let k = await kp;
+    if (k && (k.kai !== c.kai || !k.rounds || typeof k.rounds !== 'object')) k = null;
+    let kt = null;
+    if (/^\d{4}-\d{2}-\d{2}$/.test(c.kuji || '') && !(k && Object.keys(k.rounds).length)) {
+      kt = await getJson('../' + CONF + 'kata.json').catch(() => null);
+      if (kt && (kt.kai !== c.kai || kt.date !== c.kuji || !kt.rounds || typeof kt.rounds !== 'object')) kt = null;
+    }
+    const j = await getApi(API + '?kai=' + encodeURIComponent(c.kai));
+    if (!(j && j.ok && j.data && j.data.kai === c.kai)) throw new Error('data');
+    KUMI0 = k; KATA = kt;
+    const d = j.data;
+    DATA = d.rounds ? d : { rounds: {}, roster: {} };
+    ROSTER = DATA.roster || {};
+    AGERANK = (DATA.agerank && typeof DATA.agerank === 'object') ? DATA.agerank : {};
+    GLOCK = Array.isArray(d.locked) ? d.locked.map(String) : [];
+    applyKuji();
+    FM = FINALS.length ? finalMembers() : null;
+    msg.textContent = roundsAvail().length ? '' : '組み合わせがまだ出ていません。出るまでは、手で入れてください。';
+  } catch (e) {
+    msg.textContent = '対戦表を読めませんでした（通信）。手で入れるか、少し待ってから「対戦表を読み直す」を押してください。';
+  }
+  DATA_BUSY = false;
+  // 卓を決める: 読み直しで、選んでいる卓がまだあれば、そのまま（入力を消さない）。開いたときは、覚えた卓（点数がまだ来ていない卓だけ）か、自分の卓
+  if (again && SRC === 'tbl' && tableOf(TSEL.r, TSEL.t)) { fillPick(); fillOyas(); render(); return; }
+  if (again && SRC === 'hand') { fillPick(); return; }
+  const s = SAVED;
+  let pick = null;
+  if (!(s && s.src === 'hand')) {
+    if (s && s.src === 'tbl' && tableOf(s.r, s.t) && !recOf(s.r, s.t) && roundsAvail().includes(s.r)) pick = { r: s.r, t: s.t, keep: true };
+    else pick = autoPick();
+  }
+  if (pick) { SRC = 'tbl'; TSEL = { r: pick.r, t: pick.t }; } else SRC = 'hand';
+  OYA = null;
+  fillPick(); applySrc();
+  if (SRC === 'tbl' && pick.keep) { restoreTbl(s); fillOyas(); }
+  if (SRC === 'hand') restore(s);
+  render();
+  if (SRC === 'tbl' && !pick.keep) save();
+}
 async function load() {
   if (!G_OK) { setup('会の名前（URL の ?g=）の形が違います。'); return; }
   let c;
-  try { const r = await fetch(bust('../' + CONF + 'taikai.json'), { cache: 'no-store' }); if (!r.ok) throw new Error('http ' + r.status); c = await r.json(); }
+  try { c = await getJson('../' + CONF + 'taikai.json'); }
   catch (e) { setup('この会（' + G + '）の大会設定（taikai.json）を読めませんでした。少し待ってから開き直してください。'); return; }
   if (!c || !KAI_RE.test(String(c.kai || '')) || (c.mode !== 3 && c.mode !== 4) || !Number.isInteger(c.start) || !Number.isInteger(c.return) || !c.uma || typeof c.uma !== 'object') { setup('大会設定（taikai.json）の書き方が違います。'); return; }
   CFG = c; MODE = c.mode; OKA = (c.return - c.start) * c.mode / 100;
+  API = String(c.api || '').trim();
+  PRELIM = Array.from({ length: Number(c.prelim) || 0 }, (_, i) => String(i + 1));
+  FINALS = c.final && c.final.tables > 0 ? Array.from({ length: Number(c.final.hanchan) || 0 }, (_, i) => 'F' + (i + 1)) : [];
+  LOCKED = (c.locked || []).map(String);
   applyTheme(c); pageLinks(c);
-  const o = MODE === 4 ? '南4局' : '南3局';
   document.title = 'オーラス条件ナビ' + (c.title ? '（' + c.title + '）' : '');
   $('sub').textContent = (c.title ? c.title + '・' : '') + '最後の局、何をアガればトップ？';
-  $('how').textContent = o + 'と、予選の時間切れで最後になった局で使えます。いまの風の順に入れます（親が東家）。00は打ちません（25,300点 → 253）。マイナスは「−」ボタンで付けます。名前は空でもかまいません。入れた中身は、この端末にだけ残ります。';
-  $('notes').textContent = notesText();
-  bind(); restore(); setMode(MODEV);
+  SAVED = readSaved();
+  const s = SAVED;
+  if (s) {
+    MODEV = s.m === 'fin' ? 'fin' : 'han';
+    HONBAV = Number.isInteger(s.honba) && s.honba >= 0 && s.honba <= 20 ? s.honba : 0;
+    KYOTAKUV = Number.isInteger(s.kyotaku) && s.kyotaku >= 0 && s.kyotaku <= 20 ? s.kyotaku : 0;
+  }
+  bind();
+  // 対戦表を読む間は、卓の欄に「読み込み中」を出す（手で入れると覚えた端末は、すぐ手入れの形で出す）
+  SRC = s && s.src === 'hand' ? 'hand' : (API ? 'tbl' : 'hand');
+  TSEL = { r: '', t: '' };
+  fillPick(); applySrc();
+  if (SRC === 'hand') restore(s);
   $('main').hidden = false;
   render();
+  loadData(false);
 }
 load();
 </script>
