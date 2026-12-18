@@ -21,6 +21,8 @@ h3{font-size:1.02rem;margin:18px 0 6px;border-left:5px solid var(--accent);paddi
 .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 16px;margin:10px 0}
 button{font-size:1.05rem;border:0;border-radius:8px;font-weight:700;cursor:pointer}
 .ghost{background:var(--card2);color:var(--fg);border:1px solid var(--line);padding:8px 12px;font-size:.95rem;min-height:44px}
+/* 幹部用ページへのリンク（別の窓で開く。2026-12-19 主催「運営用に幹部用へのショートカットを置いて」） */
+a.ghost{display:inline-flex;align-items:center;border-radius:8px;font-weight:700;text-decoration:none}
 /* 見出しは、狭い画面で折り返すときに言葉の切れ目で折り返す（span.w。使いやすさの総点検の指摘18。トップと同じ） */
 header h1 .w{display:inline-block}
 .tools{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0 4px}
@@ -77,7 +79,7 @@ header h1 .w{display:inline-block}
 
   <div id="main" hidden>
   <p class="small" style="margin:0">このページは、運営の1人だけが使います。ここで入れたものは保存され、ほかのページ（トップ・点数入力・対戦表・幹部用）に出ます。</p>
-  <div class="tools"><button class="ghost" type="button" id="oreload">最新を読み直す</button><span class="small" id="readat"></span></div>
+  <div class="tools"><button class="ghost" type="button" id="oreload">最新を読み直す</button><a class="ghost" id="gokanbu" href="../kanbu/" target="_blank" rel="noopener">幹部用 ↗</a><span class="small" id="readat"></span></div>
   <a class="golive" id="golive" href="#livesec" hidden>決勝最終実況の入力へ ↓</a>
 
   <div id="opsbox" hidden>
@@ -148,7 +150,8 @@ header h1 .w{display:inline-block}
 
 <script>
 // 普段の回の運営用ページ（2026-11-19 主催「一人しか触れないものを運営ページに。他へのリンクボタン無し」）。運営の1人だけが使う。URL を直に開くか、幹部用ページのリンクから開く（2026-12-10 から）。
-// ほかのページへの切り替えボタンは置かない。ほかのページ（トップ・点数入力・対戦表・ルール・早見表・幹部用）にも、ここへのボタンは置かない。
+// ほかのページへの切り替えボタンは置かない。置くのは幹部用ページへのリンク1つだけ（別の窓で開く。2026-12-19 主催「運営用に幹部用へのショートカットを置いて」）。
+// ここへのリンクがあるのは幹部用ページだけ（参加者のページ＝トップ・点数入力・オーラス条件・ルール・早見表には置かない）。
 // 送るのは、当日の操作（taikai.json の tojitsu が true の会。くじの番号・時刻ずらし・半荘の確定。2026-11-15）と、決勝最終実況の入力（jikkyo が true の会。2026-11-02）。
 // 前は、当日の操作が幹部用ページに、実況の入力が対戦表の9章（幹部用から ?unei=1 で開いたとき）にあった。送る中身と受け口は変えていない
 const $ = id => document.getElementById(id);
@@ -158,6 +161,8 @@ const T_RE = /^([01]?\d|2[0-3]):[0-5]\d$/;
 const G = new URLSearchParams(location.search).get('g') || 'halu';
 const G_OK = /^[a-z0-9-]{1,20}$/.test(G);
 const CONF = '../g/' + G + '/';
+// 幹部用ページへのリンクにも会を付ける（halu は付けない）
+if (G !== 'halu' && G_OK) $('gokanbu').setAttribute('href', '../kanbu/?g=' + encodeURIComponent(G));
 // 「↑」は、下へ行ったときだけ出す（一番上では本文に重ねない）
 addEventListener('scroll', () => { const b = document.querySelector('.top'); if (b) b.classList.toggle('on', scrollY > innerHeight / 2); }, { passive: true });
 let CFG = null, ROSTER = {}, API = '';

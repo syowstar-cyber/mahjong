@@ -93,7 +93,7 @@ details.ch[open]>summary{margin-bottom:12px}
     <h1 id="ttl">🀄 三麻Halu杯 ルール</h1>
     <div class="sub">草案（2026-11-14）。3人麻雀のルールです。</div>
   </header>
-  <nav class="pnav" aria-label="ページ切り替え"><a href="../../">トップ</a><a class="score" href="../../score/">点数入力</a><a href="rule.html" aria-current="page">ルール</a><a href="tensu.html">早見表</a><a class="kuji" href="../../kuji/" hidden>対戦表</a></nav>
+  <nav class="pnav" aria-label="ページ切り替え"><a href="../../">トップ</a><a class="score" href="../../score/">点数入力</a><a href="rule.html" aria-current="page">ルール</a><a href="tensu.html">早見表</a><a class="oras" href="../../oras/">オーラス条件</a></nav>
   <div class="other" id="other" hidden><p><b>このページは三麻のルールです。</b></p><p id="other-t"></p><p id="other-p"><a id="other-a" href="#">今の回のルールを開く</a></p></div>
   <section class="qbox" aria-label="ルールの質問">
     <form id="qf" autocomplete="off" role="search">
@@ -689,7 +689,7 @@ details.ch[open]>summary{margin-bottom:12px}
 <p class="src">一般的な3人麻雀のやり方と、一般的な競技ルールを合わせて、わかりやすく書いたものです。細かい解釈で迷ったときは、運営が判断します。<span class="san">3麻</span> の印は3人麻雀だけの決まり、<span class="halu">Halu杯</span> の印は本大会だけの決まりです。</p>
 
   </main>
-  <nav class="pnav" aria-label="ページ切り替え"><a href="../../">トップ</a><a class="score" href="../../score/">点数入力</a><a href="rule.html" aria-current="page">ルール</a><a href="tensu.html">早見表</a><a class="kuji" href="../../kuji/" hidden>対戦表</a></nav>
+  <nav class="pnav" aria-label="ページ切り替え"><a href="../../">トップ</a><a class="score" href="../../score/">点数入力</a><a href="rule.html" aria-current="page">ルール</a><a href="tensu.html">早見表</a><a class="oras" href="../../oras/">オーラス条件</a></nav>
   <a class="top" href="#" title="上へ">↑</a>
 </div>
 <script>
@@ -769,7 +769,7 @@ function shell(c) {
   const k = kindOf(c), t = k === KIND && c.title ? c.title + ' ルール' : '';
   document.title = t || DOC0;
   ttlWords($('ttl'), t || TTL0.replace('🀄 ', ''));
-  document.querySelectorAll('.pnav a.kuji').forEach(a => { a.hidden = !/^\d{4}-\d{2}-\d{2}$/.test(c.kuji || ''); });
+  document.querySelectorAll('.pnav a.oras').forEach(a => { a.hidden = false; });
   otherKind(c, k);
 }
 // 今の回が別の種類のときの案内（種類が分からないときは出さない）。リンクは今の回のルール

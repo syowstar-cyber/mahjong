@@ -81,7 +81,7 @@ details.card[open]>summary{margin-bottom:0}
     <div class="sub" id="sub">読み込み中…</div>
   </header>
   <p class="small plabel" id="plabel">ほかのページ（押すと別の窓で開きます。このページは残ります）</p>
-  <nav class="pnav" aria-labelledby="plabel"><a href="../" data-g target="_blank" rel="noopener">トップ</a><a class="score" href="../score/" data-g target="_blank" rel="noopener" hidden>点数入力</a><a class="rule" href="#" target="_blank" rel="noopener" hidden>ルール</a><a class="tensu" href="#" target="_blank" rel="noopener" hidden>早見表</a><a class="kuji" href="../kuji/" data-g target="_blank" rel="noopener" hidden>対戦表</a><a class="unei" href="../unei/" data-g target="_blank" rel="noopener" hidden>運営用</a></nav>
+  <nav class="pnav" aria-labelledby="plabel"><a href="../" data-g target="_blank" rel="noopener">トップ</a><a class="score" href="../score/" data-g target="_blank" rel="noopener" hidden>点数入力</a><a class="rule" href="#" target="_blank" rel="noopener" hidden>ルール</a><a class="tensu" href="#" target="_blank" rel="noopener" hidden>早見表</a><a class="oras" href="../oras/" data-g target="_blank" rel="noopener">オーラス条件</a><a class="unei" href="../unei/" data-g target="_blank" rel="noopener" hidden>運営用</a></nav>
 
   <div id="setup" class="hint" hidden></div>
 
@@ -144,9 +144,9 @@ details.card[open]>summary{margin-bottom:0}
 // 2026-11-17〜12-05 は、これまでの参加者の名前の一覧と参加のチェックを、受け口の出欠用の回 <回>-s に置いて共有していた）。
 // 送るのは生年月日だけ（taikai.json の nenrei が true の会。予選の合計が同点のときだけ、その人たちの分を入れる）。
 // 当日の操作（時刻ずらし・半荘の確定・くじの番号）と決勝最終実況の入力は、運営の1人だけが使う運営用ページ（kai/unei/）に移した（2026-11-19 主催）。
-// 運営用ページへは、上のリンクの並びの対戦表の横に、別の窓で開くリンクを置く（当日の操作か決勝最終実況のある会だけ。結果の後も出す＝半荘の確定に使うため）。
+// 運営用ページへは、上のリンクの並びの最後（2026-12-19 から、対戦表に替えたオーラス条件の横）に、別の窓で開くリンクを置く（当日の操作か決勝最終実況のある会だけ。結果の後も出す＝半荘の確定に使うため）。
 // 2026-12-10 主催「幹部用に運営用へのリンクを対戦表の横に作っておいて」。前は置かず、運営用ページは URL を直に開いていた（2026-11-19 主催の選択）
-// 参加者のページ（トップ・点数入力・ルール・早見表・対戦表）へは、別の窓で開くリンクを上に1つ並べるだけ。切り替えボタン（上と下）と「幹部用」のボタンは置かない
+// 参加者のページ（トップ・点数入力・ルール・早見表・オーラス条件）へは、別の窓で開くリンクを上に1つ並べるだけ。切り替えボタン（上と下）と「幹部用」のボタンは置かない
 // （2026-12-05 主催「幹部用ページは幹部ページだけにして別窓でページが開くリンクがあるだけに変更」「上部のボタンを使用すると幹部用ページに戻ってこれない」）。
 // どのリンクを出すか（会にあるページだけ・結果の後の形）は、ほかのページの切り替えボタンと同じ決め方（pageLinks・scoreLink）
 const $ = id => document.getElementById(id);
@@ -186,7 +186,7 @@ function pageLinks(c) {
     const u = /^[a-z0-9-]{1,30}\.html$/.test(c[k] || '') ? CONF + c[k] : '';
     document.querySelectorAll('.pnav a.' + k).forEach(a => { a.hidden = !u || endNow(); if (u) a.setAttribute('href', u); });
   });
-  document.querySelectorAll('.pnav a.kuji').forEach(a => { a.hidden = !/^\d{4}-\d{2}-\d{2}$/.test(c.kuji || '') || endNow(); });
+  document.querySelectorAll('.pnav a.oras').forEach(a => { a.hidden = endNow(); });
   // 運営用は、当日の操作（tojitsu）か決勝最終実況（jikkyo）のある会だけ。結果の後も出す（半荘の確定は運営用ページで付け外しするため）
   document.querySelectorAll('.pnav a.unei').forEach(a => { a.hidden = !(c.tojitsu === true || c.jikkyo === true); });
   scoreLink(endNow());
@@ -492,7 +492,7 @@ async function load() {
     }
     catch (e) { notes.push('名前を読めませんでした（通信）。番号で出しています。'); if (UCHI_ST !== 'ok') UCHI_ST = 'net'; }
   }
-  if (endNow()) document.querySelectorAll('.pnav a.rule, .pnav a.tensu, .pnav a.kuji').forEach(a => { a.hidden = true; });
+  if (endNow()) document.querySelectorAll('.pnav a.rule, .pnav a.tensu, .pnav a.oras').forEach(a => { a.hidden = true; });
   scoreLink(endNow());
   setup(notes.join(' '));
   loadHere();
@@ -509,7 +509,7 @@ $('clear').addEventListener('click', () => {
 const SH = G_OK ? readShell() : null;
 // 前に結果を見た回（写しの kai）なら、ルール・早見表・対戦表のボタンは開いた瞬間から出さない（大会設定を読むまでの間に一瞬出ないように。2026-11-14 主催）
 // 点数入力のボタンは、前に結果を見た回なら「対戦結果」で出す（scoreLink）
-if (SH) { applyTheme(SH); pageLinks(SH); setTitle(SH.title); if (seenKai(SH.kai)) { document.querySelectorAll('.pnav a.rule, .pnav a.tensu, .pnav a.kuji').forEach(a => { a.hidden = true; }); scoreLink(true); } }
+if (SH) { applyTheme(SH); pageLinks(SH); setTitle(SH.title); if (seenKai(SH.kai)) { document.querySelectorAll('.pnav a.rule, .pnav a.tensu, .pnav a.oras').forEach(a => { a.hidden = true; }); scoreLink(true); } }
 load();
 // 当日は、いまの行の色を1分ごとに動かす
 setInterval(() => { if (CFG) renderSched(); }, 60000);

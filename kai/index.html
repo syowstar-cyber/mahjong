@@ -150,7 +150,7 @@ table.pre td.sum{font-weight:700}
     <h1 id="ttl">🀄 トップページ</h1>
     <div class="sub" id="sub">読み込み中…</div>
   </header>
-  <nav class="pnav" aria-label="ページ切り替え"><a href="./" aria-current="page">トップ</a><a class="score" href="score/" hidden>点数入力</a><a class="rule" href="#" hidden>ルール</a><a class="tensu" href="#" hidden>早見表</a><a class="kuji" href="kuji/" hidden>対戦表</a></nav>
+  <nav class="pnav" aria-label="ページ切り替え"><a href="./" aria-current="page">トップ</a><a class="score" href="score/" hidden>点数入力</a><a class="rule" href="#" hidden>ルール</a><a class="tensu" href="#" hidden>早見表</a><a class="oras" href="oras/">オーラス条件</a></nav>
 
   <div id="setup" class="hint" hidden></div>
 
@@ -219,7 +219,7 @@ table.pre td.sum{font-weight:700}
   </details>
   </div>
   </div>
-  <nav class="pnav" aria-label="ページ切り替え"><a href="./" aria-current="page">トップ</a><a class="score" href="score/" hidden>点数入力</a><a class="rule" href="#" hidden>ルール</a><a class="tensu" href="#" hidden>早見表</a><a class="kuji" href="kuji/" hidden>対戦表</a></nav>
+  <nav class="pnav" aria-label="ページ切り替え"><a href="./" aria-current="page">トップ</a><a class="score" href="score/" hidden>点数入力</a><a class="rule" href="#" hidden>ルール</a><a class="tensu" href="#" hidden>早見表</a><a class="oras" href="oras/">オーラス条件</a></nav>
 </div>
 
 <script>
@@ -253,7 +253,7 @@ function pageLinks(c) {
     const u = /^[a-z0-9-]{1,30}\.html$/.test(c[k] || '') ? CONF + c[k] : '';
     document.querySelectorAll('.pnav a.' + k).forEach(a => { a.hidden = !u; if (u) a.setAttribute('href', u); });
   });
-  document.querySelectorAll('.pnav a.kuji').forEach(a => { a.hidden = !/^\d{4}-\d{2}-\d{2}$/.test(c.kuji || ''); });
+  document.querySelectorAll('.pnav a.oras').forEach(a => { a.hidden = false; });
 }
 // 点数入力のボタンの呼び名。結果が出たら「対戦結果」にする（点数はすべて入って、見るだけのページになる。2026-11-14 主催「点数入力を対戦結果として確定させて」）。
 // end が null の間（結果が出たかを確かめている間）は出さない（呼び名が後から変わるのを見せない）。ボタンは HTML では隠しておき、ここで出す（開いた瞬間に「点数入力」が一瞬出ないように）。4ページとも同じ。どれかを直したら、ほかも直す
@@ -442,7 +442,7 @@ function render() {
   // 結果が出たら（2026-11-14 主催）: 切り替えボタンのルール・早見表・対戦表は出さず、点数入力は「対戦結果」と呼ぶ（pageLinks は render より先に呼ばれる）。
   // 自分の卓の欄は、名前の選択も含めて出さない（見出し・名前の選択・自分の表・最新に更新・席の決まり。2026-11-14 主催「トップの名前の選択を外して」）。
   // 受け口を読む前と読めなかったときは、前に結果を見た端末なら同じ形（endView。上の end）
-  if (end) document.querySelectorAll('.pnav a.rule, .pnav a.tensu, .pnav a.kuji').forEach(a => { a.hidden = true; });
+  if (end) document.querySelectorAll('.pnav a.rule, .pnav a.tensu, .pnav a.oras').forEach(a => { a.hidden = true; });
   scoreLink(end);
   // 人数未定の会も出さない（名前も卓もまだ無い。2026-11-17）
   ['mineh', 'mecard', 'mine', 'metools', 'minenote'].forEach(id => { $(id).hidden = end || mitei(); });
@@ -1290,7 +1290,7 @@ async function load() {
   // くじの会で型から表を作る回（組み合わせ表が空）は、抽せんの日から後も同じに待つ（受け口のくじの番号を読む前の「まだ決まっていません」を一瞬出さない）
   const hold = $('main').hidden && !!api && !snap && !endSeen() && ((/^\d{4}-\d{2}-\d{2}$/.test(c.date || '') && c.date <= today()) || (!!KATA && KUMI === KUMI0 && c.kuji <= today()));
   const timer = hold ? setTimeout(open, 4000) : 0;
-  if (hold) { setTitle(c.title, allFixed(c) && c.final.tables > 0); $('sub').textContent = '読み込み中…'; document.querySelectorAll('.pnav a.rule, .pnav a.tensu, .pnav a.kuji').forEach(a => { a.hidden = true; }); scoreLink(null); } else open();
+  if (hold) { setTitle(c.title, allFixed(c) && c.final.tables > 0); $('sub').textContent = '読み込み中…'; document.querySelectorAll('.pnav a.rule, .pnav a.tensu, .pnav a.oras').forEach(a => { a.hidden = true; }); scoreLink(null); } else open();
   if (!api) return;
   // 写しで出した後は、受け口の中身が写しと同じなら出し直さない（画面を動かさない）。受け口を読めなかったときも、写しのまま
   let same = false;
@@ -1316,7 +1316,7 @@ const SH = G_OK ? readShell() : null;
 // （大会設定を読むまでの間に一瞬出ないように。開催日から後は、受け口の返事を待ってから出し分ける。2026-11-14 主催）
 // 点数入力のボタンは、前に結果を見た回なら「対戦結果」で出し、結果が出たかを確かめていない間は出さない（scoreLink）。
 // 前に結果を見た回は、ページの名前を「結果」で出し、切り替えボタンの並びも出さない（大会設定を読んで、全部の半荘が確定していなければ出す）
-if (SH) { applyTheme(SH); pageLinks(SH); const seen = seenKai(SH.kai), wait = !seen && (/^\d{4}-\d{2}-\d{2}$/.test(SH.date || '') && SH.date <= today()); setTitle(SH.title, seen); if (seen || wait) document.querySelectorAll('.pnav a.rule, .pnav a.tensu, .pnav a.kuji').forEach(a => { a.hidden = true; }); scoreLink(seen ? true : wait ? null : false); if (seen) navShow(false); }
+if (SH) { applyTheme(SH); pageLinks(SH); const seen = seenKai(SH.kai), wait = !seen && (/^\d{4}-\d{2}-\d{2}$/.test(SH.date || '') && SH.date <= today()); setTitle(SH.title, seen); if (seen || wait) document.querySelectorAll('.pnav a.rule, .pnav a.tensu, .pnav a.oras').forEach(a => { a.hidden = true; }); scoreLink(seen ? true : wait ? null : false); if (seen) navShow(false); }
 // 確定した結果の写しがある回は、大会設定を読むまでの短い間も「読み込み中…」を出さない（大会設定を読んだら、すぐ結果が出るため）
 if (SH && hasFinal(SH.kai)) $('sub').textContent = '';
 load();

@@ -1,0 +1,497 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#7a1a1a">
+<title>オーラス条件ナビ</title>
+<script>
+// 会ごとのホーム画面のアプリ（manifest とアイコン）。会は URL の ?g=（付けなければ halu）。対戦表のページと同じ
+(function () {
+  var g = new URLSearchParams(location.search).get('g') || 'halu';
+  if (!/^[a-z0-9-]{1,20}$/.test(g)) return;
+  var b = '../g/' + g + '/';
+  document.write('<link rel="manifest" href="' + b + 'manifest.json"><link rel="apple-touch-icon" href="' + b + 'icon-180.png"><link rel="icon" type="image/png" href="' + b + 'icon-192.png">');
+})();
+</script>
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<style>
+:root{--bg:#f7f7f5;--fg:#1c1c1c;--muted:#4f4f4f;--line:#d6d6d2;--field:#8c8c86;--accent:#7a1a1a;--accent-fg:#fff;--card:#fff;--card2:#f1f1ee;--soft:#faf3e3;--focus:#1a56db;--ok:#1b6e2f;--ng:#b00020}
+*{box-sizing:border-box}
+html{background:var(--bg)}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:-apple-system,"Hiragino Sans","Hiragino Kaku Gothic ProN","Noto Sans JP","Yu Gothic UI",sans-serif;font-size:17px;line-height:1.7;-webkit-text-size-adjust:100%}
+a{color:var(--accent)}
+.wrap{max-width:760px;margin:0 auto;padding:12px 16px 84px}
+header{border-bottom:3px solid var(--accent);margin-bottom:14px;padding-bottom:8px}
+header h1{font-size:1.3rem;margin:0}
+header h1 .w{display:inline-block}
+header .sub{color:var(--muted);font-size:.9rem}
+h2{font-size:1.1rem;margin:22px 0 10px;padding:9px 14px;background:var(--accent);color:var(--accent-fg);border-radius:8px}
+p{margin:8px 0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 16px;margin:10px 0}
+button{font:inherit;font-weight:700;cursor:pointer;border-radius:8px}
+.pnav{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}
+@media (max-width:359px){.pnav{display:grid;grid-template-columns:repeat(auto-fit,minmax(86px,1fr))}}
+.pnav a{flex:1 1 auto;text-align:center;padding:10px 4px;white-space:nowrap;font-size:.9rem;border:2px solid var(--accent);border-radius:999px;text-decoration:none;font-weight:700;color:var(--accent);background:var(--card)}
+.pnav a[aria-current=page]{background:var(--accent);color:var(--accent-fg)}
+#main[hidden]~.pnav{display:none}
+.small{color:var(--muted);font-size:.9rem}
+.hint{background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:10px 12px;font-size:.95rem}
+.warn{color:var(--ng);font-weight:700}
+:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+/* どちらの計算か（この半荘のトップ／決勝の優勝） */
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.seg button{min-height:64px;padding:8px 6px;border:2px solid var(--accent);background:var(--card);color:var(--accent);font-size:1rem;line-height:1.35}
+.seg button small{display:block;font-weight:400;font-size:.875rem;color:var(--muted)}
+.seg button[aria-pressed=true]{background:var(--accent);color:var(--accent-fg)}
+.seg button[aria-pressed=true] small{color:var(--accent-fg)}
+/* 席ごとの入力 */
+.seat{display:grid;grid-template-columns:2.6em minmax(0,1fr);gap:6px 10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+.seat:last-child{border-bottom:0}
+.wind{grid-row:1/span 3;align-self:start;text-align:center;font-weight:700;font-size:1.25rem;line-height:1.2;padding-top:6px}
+.wind .ie{display:block;font-size:.875rem}
+.wind .oya{display:block;margin-top:4px;font-size:.875rem;background:var(--accent);color:var(--accent-fg);border-radius:4px}
+.nm{width:100%;font:inherit;font-size:1rem;padding:8px 10px;min-height:44px;border:2px solid var(--field);border-radius:8px;background:#fff;color:var(--fg)}
+.numl{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.numl .lab{font-size:.9rem;font-weight:700}
+.numl input{width:5.4em;font:inherit;font-size:1.3rem;text-align:right;padding:6px 8px;min-height:44px;border:2px solid var(--field);border-radius:8px;background:#fff;color:var(--fg)}
+.numl input.bad{border-color:var(--ng)}
+.numl .unit{font-weight:700}
+.numl select{font:inherit;font-size:1rem;min-height:44px;padding:4px 6px;border:2px solid var(--field);border-radius:8px;background:#fff;color:var(--fg)}
+.sign{min-width:44px;min-height:44px;border:2px solid var(--field);background:var(--card);color:var(--fg);font-size:1.2rem}
+.sign[aria-pressed=true]{background:var(--ng);border-color:var(--ng);color:#fff}
+.fin{display:none}
+.numl.fin .lab{flex-basis:100%;margin-bottom:-4px}
+body.m-fin .fin{display:flex}
+/* 本場と供託 */
+.steps{display:flex;flex-wrap:wrap;gap:10px 22px}
+.stp{display:flex;align-items:center;gap:8px}
+.stp .lab{font-weight:700;min-width:4.6em}
+.stp button{min-width:48px;min-height:48px;border:2px solid var(--accent);background:var(--card);color:var(--accent);font-size:1.3rem}
+.stp output{min-width:2em;text-align:center;font-size:1.4rem;font-weight:700}
+.tools{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.tools button{min-height:44px;padding:6px 14px;border:2px solid var(--field);background:var(--card);color:var(--fg);font-size:.95rem}
+/* 結果 */
+.res{border-left:6px solid var(--accent)}
+.res .hd{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 8px}
+.res .who{font-weight:700;font-size:1.2rem}
+.tag{display:inline-block;font-size:.875rem;font-weight:700;border-radius:4px;padding:0 6px;background:var(--card2);color:var(--muted)}
+.tag.oya{background:var(--accent);color:var(--accent-fg)}
+.tag.r1{background:var(--ok);color:#fff}
+.now{font-size:.95rem}
+.ways{list-style:none;padding:0;margin:8px 0 0}
+.ways li{display:grid;grid-template-columns:6.4em minmax(0,1fr);gap:2px 8px;padding:7px 0;border-top:1px dashed var(--line)}
+.ways .how{font-weight:700}
+.ways .need{font-weight:700;font-size:1.12rem}
+.need.any{color:var(--ok)}
+.need.none{color:var(--ng)}
+.ways .small{display:block;line-height:1.5}
+.allok{margin:8px 0 0;font-size:1.15rem;font-weight:700;color:var(--ok)}
+.allng{margin:8px 0 0;font-size:1.05rem;font-weight:700;color:var(--ng)}
+.onote{margin:8px 0 0;font-size:.9rem;color:var(--muted)}
+.top{position:fixed;right:12px;bottom:12px;background:var(--accent);color:var(--accent-fg);border-radius:50%;width:48px;height:48px;font-size:1.3rem;font-weight:bold;display:none;align-items:center;justify-content:center;text-decoration:none;box-shadow:0 2px 8px rgba(0,0,0,.3)}.top.on{display:flex}
+</style>
+<script src="../fresh.js" defer></script>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1 id="ttl"><span class="w">🀄 オーラス条件ナビ</span></h1>
+    <div class="sub" id="sub">南4局、何をアガればトップ？</div>
+  </header>
+  <nav class="pnav" aria-label="ページ切り替え"><a href="../">トップ</a><a class="score" href="../score/" hidden>点数入力</a><a class="rule" href="#" hidden>ルール</a><a class="tensu" href="#" hidden>早見表</a><a class="oras" href="./" aria-current="page">オーラス条件</a></nav>
+
+  <div id="setup" class="hint" hidden></div>
+
+  <div id="main" hidden>
+  <div class="seg" role="group" aria-label="何を計算するか">
+    <button type="button" data-m="han" aria-pressed="true">この半荘のトップ<small>予選・決勝1半荘目・順位決定戦</small></button>
+    <button type="button" data-m="fin" aria-pressed="false">決勝の優勝<small>決勝2半荘目（2半荘の合計）</small></button>
+  </div>
+
+  <h2 id="inh">1. いまの点棒（<span id="orasname">南4局</span>）</h2>
+  <p class="small" id="how"></p>
+  <div class="card" id="seats"></div>
+  <div class="card">
+    <div class="steps">
+      <div class="stp"><span class="lab">本場</span><button type="button" data-k="honba" data-d="-1" aria-label="本場を1つ減らす">−</button><output id="honba">0</output><button type="button" data-k="honba" data-d="1" aria-label="本場を1つ増やす">＋</button></div>
+      <div class="stp"><span class="lab">供託<span class="small">（リーチ棒）</span></span><button type="button" data-k="kyotaku" data-d="-1" aria-label="供託を1本減らす">−</button><output id="kyotaku">0</output><button type="button" data-k="kyotaku" data-d="1" aria-label="供託を1本増やす">＋</button></div>
+    </div>
+  </div>
+  <div id="sum" aria-live="polite"></div>
+  <div class="tools"><button type="button" id="clr">点棒・本場・供託を消す</button><button type="button" id="clrall">名前も全部消す</button></div>
+
+  <h2 id="outh">2. <span id="outttl">トップに要るアガリ</span></h2>
+  <div id="out" aria-live="polite"></div>
+  <p class="small" id="notes"></p>
+  </div>
+
+  <nav class="pnav" aria-label="ページ切り替え"><a href="../">トップ</a><a class="score" href="../score/" hidden>点数入力</a><a class="rule" href="#" hidden>ルール</a><a class="tensu" href="#" hidden>早見表</a><a class="oras" href="./" aria-current="page">オーラス条件</a></nav>
+</div>
+<a class="top" href="#" aria-label="一番上へ">↑</a>
+
+<script>
+// オーラス条件ナビ（2026-12-19 主催「南4局に何をアガればトップになれるか。決勝は2半荘の合計で1位になれるか。状況を入れたらわかりやすく」）。
+// 卓の人が自分で点棒・本場・供託を入れると、席ごとに「ツモなら・だれからロンなら、どの手から届くか」を出す。受け口は使わない（読むのは大会設定だけ）。
+// 点の計算は対戦表のページ（kuji/index.html）の9章と同じ関数を写した（umaFor・calcTable・basePts・handName・payOf・handsOf・handHint・payText・afterWin）。どちらかを直したら、もう片方も直す
+const $ = id => document.getElementById(id);
+const WINDS = ['東', '南', '西', '北'];
+const KAI_RE = /^[0-9A-Za-z-]{1,24}$/;
+const G = new URLSearchParams(location.search).get('g') || 'halu';
+const G_OK = /^[a-z0-9-]{1,20}$/.test(G);
+const CONF = window.KAI_CONF_DIR !== undefined ? window.KAI_CONF_DIR : 'g/' + G + '/';
+document.querySelectorAll('.pnav a:not(.rule):not(.tensu)').forEach(a => { if (G !== 'halu' && !a.hasAttribute('aria-current')) a.setAttribute('href', a.getAttribute('href') + '?g=' + encodeURIComponent(G)); });
+addEventListener('scroll', () => { const b = document.querySelector('.top'); if (b) b.classList.toggle('on', scrollY > innerHeight / 2); }, { passive: true });
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const fmt = n => n.toLocaleString('ja-JP');
+const pt1 = n => (Math.abs(n) / 10).toLocaleString('ja-JP', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+const fpt = n => (n > 0 ? '+' : n < 0 ? '−' : '') + pt1(n);
+
+let CFG = null, MODE = 4, OKA = 0;
+
+// ---- 点の計算（kuji/index.html と同じ。どちらかを直したら、もう片方も直す） ----
+function umaFor(raws) {
+  const u = CFG.uma;
+  if (Array.isArray(u)) return u;
+  const n = raws.filter(v => v >= CFG.return).length;
+  return u[String(n)] || u['1'];
+}
+function calcTable(raws) {
+  if (!Array.isArray(raws) || raws.length !== MODE || raws.some(v => v === null || v === undefined || Number.isNaN(v))) return (raws || []).map(() => null);
+  const bonus = umaFor(raws).map((x, i) => Math.round(x * 10) + (i === 0 ? OKA : 0));
+  const order = raws.map((raw, i) => ({ i, raw })).sort((a, b) => b.raw - a.raw || a.i - b.i);
+  const res = raws.map(() => null);
+  for (let k = 0; k < MODE;) {
+    let j = k; while (j + 1 < MODE && order[j + 1].raw === order[k].raw) j++;
+    const n = j - k + 1, sum = bonus.slice(k, j + 1).reduce((a, b) => a + b, 0);
+    const base = Math.floor(sum / n), rem = sum - base * n;
+    for (let m = k; m <= j; m++) {
+      const o = order[m];
+      res[o.i] = { raw: o.raw, rank: k + 1, hi: j + 1, tie: n > 1, pts: (o.raw - CFG.return) / 100 + base + (m - k < rem ? 1 : 0) };
+    }
+    k = j + 1;
+  }
+  return res;
+}
+const up100 = v => Math.ceil(v / 100) * 100;
+function basePts(fu, han) {
+  if (han === 'y1') return 8000;
+  if (han === 'y2') return 16000;
+  if (han === 'y3') return 24000;
+  const h = Number(han);
+  if (h >= 11) return 6000;
+  if (h >= 8) return 4000;
+  if (h >= 6) return 3000;
+  if (h >= 5) return 2000;
+  const b = fu * Math.pow(2, h + 2);
+  return b >= 1920 ? 2000 : b;   // 30符4翻・60符3翻は切り上げ満貫
+}
+const handName = b => ({ 2000: '満貫', 3000: '跳満', 4000: '倍満', 6000: '三倍満', 8000: '役満', 16000: 'ダブル役満', 24000: 'トリプル役満' })[b] || '';
+function payOf(kind, b) {
+  const ron = up100(b * (kind[0] === 'k' ? 4 : 6));
+  if (kind[1] === 'r') return [{ who: '放銃した人', v: ron, n: 1 }];
+  if (MODE === 4) return kind === 'kt' ? [{ who: '子', v: up100(b), n: 2 }, { who: '親', v: up100(b * 2), n: 1 }] : [{ who: '子', v: up100(b * 2), n: 3 }];
+  return [{ who: kind === 'kt' ? '親と子の' : '子', v: up100(ron / 2), n: 2 }];
+}
+const LIMITS = [['5', '5翻'], ['6', '6翻'], ['8', '8翻'], ['11', '11翻'], ['y1', '役満'], ['y2', 'ダブル役満']];
+function handsOf(tsumo) {
+  const hs = [];
+  for (let h = 1; h <= 4; h++) [20, 25, 30, 40, 50, 60, 70, 80, 90, 100, 110].forEach(f => {
+    if ((f === 20 && (!tsumo || h < 2)) || (f === 25 && h < (tsumo ? 3 : 2)) || (h === 1 && f > 100)) return;
+    hs.push({ han: h, fu: f, b: basePts(f, String(h)) });
+  });
+  LIMITS.forEach(([h, t]) => hs.push({ han: h, fu: 0, b: basePts(0, h), lim: t }));
+  return hs;
+}
+const HONBA = () => MODE === 4 ? { ron: 300, tsumo: 100 } : { ron: 1000, tsumo: 500 };
+// アガった後の点棒（起家からの席の順）。オーラスの親は最後の席（起家の上家）。how は 'tsumo' か、放銃した人の席。本場と供託は、アガった人へ
+function afterWin(st, w, how, b) {
+  const R = st.raw.slice(), d = MODE - 1, oya = w === d, hb = HONBA();
+  if (how === 'tsumo') {
+    const ps = payOf(oya ? 'ot' : 'kt', b);
+    R.forEach((_, i) => { if (i === w) return; const v = (ps.length > 1 && i === d ? ps[1].v : ps[0].v) + hb.tsumo * st.honba; R[i] -= v; R[w] += v; });
+  } else {
+    const v = payOf(oya ? 'or' : 'kr', b)[0].v + hb.ron * st.honba;
+    R[how] -= v; R[w] += v;
+  }
+  R[w] += 1000 * st.kyotaku;
+  return R;
+}
+// 1つのアガリ方で要る手。ok(b) は、基本点 b の手でアガって条件に届くか。any＝どの手でも・none＝届かない・b＝届く一番小さい手・gap＝それより大きいのに届かない手
+function condOf(ok, tsumo) {
+  const hs = handsOf(tsumo);
+  hs.forEach(x => { x.ok = ok(x.b); });
+  const okh = hs.filter(x => x.ok);
+  if (okh.length === hs.length) return { any: true };
+  if (!okh.length) return { none: true };
+  const b = Math.min(...okh.map(x => x.b));
+  return { b, hint: handHint(hs), gap: [...new Set(hs.filter(x => !x.ok && x.b > b).map(x => x.b))].sort((x, y) => x - y) };
+}
+function handHint(hs) {
+  const toks = [];
+  for (let h = 1; h <= 4; h++) {
+    const at = hs.filter(x => x.han === h), ok = at.filter(x => x.ok);
+    if (!ok.length) continue;
+    const f = Math.min(...ok.map(x => x.fu)), all = f === Math.min(...at.map(x => x.fu));
+    toks.push(h + '翻' + (all ? '' : f + '符'));
+    if (all || f <= 30) return toks.join('・');
+  }
+  const lim = hs.find(x => x.lim && x.ok);
+  return toks.concat(lim ? [lim.lim] : []).join('・');
+}
+function payText(kind, b) {
+  const ps = payOf(kind, b), n = handName(b);
+  return ps.map(x => fmt(x.v)).join('・') + (kind[1] === 't' && ps.length === 1 ? 'オール' : '') + (n ? '（' + n + '）' : '');
+}
+
+// ---- 条件 ----
+// この半荘のトップか。tie が真なら同点のトップも入れる。オーラスの親は、アガってトップ（同点も）ならアガリやめで終われる（rule4.html 4章）。トップでなければ続く＝トップではない
+function topBy(st, w, how, b, tie) {
+  const R = afterWin(st, w, how, b), mx = Math.max(...R.filter((_, i) => i !== w));
+  return tie ? R[w] >= mx : R[w] > mx;
+}
+// 決勝の優勝（前の半荘までの決勝のポイント＋この半荘のポイント。同じなら予選の順位が上の方）。予選の順位を入れていない人との同点は、届かない側で数える。
+// オーラスの親は、この半荘のトップ（同点も）でなければ終われない（kuji/index.html の winsBy と同じ）
+const tobi = () => !!(CFG && CFG.tobi === true);
+const beats = (a, b, prk) => a.total > b.total || (a.total === b.total && prk[a.i] !== null && prk[b.i] !== null && prk[a.i] < prk[b.i]);
+function totalsOf(R, st) {
+  const res = calcTable(R);
+  return R.map((raw, i) => ({ i, raw, rank2: res[i].rank, hpts: res[i].pts, total: st.prev[i] + res[i].pts }));
+}
+function champBy(st, w, how, b) {
+  const T = totalsOf(afterWin(st, w, how, b), st), me = T[w];
+  if (!T.every(x => x === me || beats(me, x, st.prk))) return false;
+  return w !== MODE - 1 || me.rank2 === 1 || (tobi() && T.some(x => x.raw < 0));
+}
+
+// ---- 入力 ----
+// 画面の行は、いまの風の順（東家＝親・南家・西家・北家）。計算は起家からの席の順で、オーラスの親は最後の席。画面の行 u ↔ 計算の席 (u + MODE - 1) % MODE
+const eOf = u => (u + MODE - 1) % MODE, uOf = e => (e + 1) % MODE;
+const SAVE_KEY = 'halukai:oras:' + G;
+let MODEV = 'han', HONBAV = 0, KYOTAKUV = 0;
+function seatHtml(u) {
+  const w = WINDS[u];
+  return '<div class="seat" data-u="' + u + '"><div class="wind">' + w + '<span class="ie">家</span>' + (u === 0 ? '<span class="oya">親</span>' : '') + '</div>'
+    + '<input type="text" class="nm" maxlength="12" placeholder="名前（なくてもよい）" aria-label="' + w + '家の名前" autocomplete="off">'
+    + '<div class="numl"><button type="button" class="sign" aria-pressed="false" aria-label="' + w + '家の点棒をマイナスにする">−</button>'
+    + '<input type="number" class="raw" inputmode="numeric" step="1" min="-2000" max="9999" placeholder="例 253" aria-label="' + w + '家の点棒（百点単位）"><span class="unit">00点</span></div>'
+    + '<div class="numl fin"><span class="lab">1半荘目</span><button type="button" class="sign" aria-pressed="false" aria-label="' + w + '家の1半荘目をマイナスにする">−</button>'
+    + '<input type="number" class="prev" inputmode="decimal" step="0.1" min="-999" max="999" placeholder="例 23.4" aria-label="' + w + '家の決勝1半荘目のポイント"><span class="unit">pt</span>'
+    + '<select class="prk" aria-label="' + w + '家の予選の順位"><option value="">予選 ?位</option>' + Array.from({ length: MODE }, (_, k) => '<option value="' + (k + 1) + '">予選' + (k + 1) + '位</option>').join('') + '</select></div></div>';
+}
+// 数の欄を読む。scale 1 は整数（百点単位）、10 は小数1桁（ポイント）。空は null、読めない数は NaN。マイナスは「−」ボタンか、打った「-」
+function numOf(inp, scale) {
+  const s = String(inp.value).trim();
+  if (s === '') return null;
+  const v = Number(s);
+  if (!Number.isFinite(v)) return NaN;
+  const t = v * scale, r = Math.round(t);
+  if (Math.abs(t - r) > 1e-6) return NaN;
+  const neg = inp.parentNode.querySelector('.sign').getAttribute('aria-pressed') === 'true';
+  return neg ? -Math.abs(r) : r;
+}
+function readAll() {
+  const rows = Array.from(document.querySelectorAll('#seats .seat'));
+  return rows.map(r => {
+    const raw = numOf(r.querySelector('.raw'), 1), prev = numOf(r.querySelector('.prev'), 10), pv = r.querySelector('.prk').value;
+    r.querySelector('.raw').classList.toggle('bad', Number.isNaN(raw) || (raw !== null && (raw < -2000 || raw > 9999)));
+    r.querySelector('.prev').classList.toggle('bad', Number.isNaN(prev));
+    return { nm: r.querySelector('.nm').value.trim(), raw, prev, prk: pv ? Number(pv) : null };
+  });
+}
+function save() {
+  try {
+    const rows = Array.from(document.querySelectorAll('#seats .seat')).map(r => ({
+      nm: r.querySelector('.nm').value, raw: r.querySelector('.raw').value, prev: r.querySelector('.prev').value, prk: r.querySelector('.prk').value,
+      rn: r.querySelectorAll('.sign')[0].getAttribute('aria-pressed') === 'true', pn: r.querySelectorAll('.sign')[1].getAttribute('aria-pressed') === 'true'
+    }));
+    localStorage.setItem(SAVE_KEY, JSON.stringify({ kai: CFG.kai, mode: MODE, m: MODEV, honba: HONBAV, kyotaku: KYOTAKUV, rows }));
+  } catch (e) {}
+}
+function restore() {
+  let s = null;
+  try { s = JSON.parse(localStorage.getItem(SAVE_KEY)); } catch (e) { s = null; }
+  if (!s || typeof s !== 'object' || s.mode !== MODE || !Array.isArray(s.rows) || s.rows.length !== MODE) return;
+  // 前の回の入力は、名前だけでなく全部使わない
+  if (s.kai !== CFG.kai) return;
+  MODEV = s.m === 'fin' ? 'fin' : 'han';
+  HONBAV = Number.isInteger(s.honba) && s.honba >= 0 && s.honba <= 20 ? s.honba : 0;
+  KYOTAKUV = Number.isInteger(s.kyotaku) && s.kyotaku >= 0 && s.kyotaku <= 20 ? s.kyotaku : 0;
+  document.querySelectorAll('#seats .seat').forEach((r, u) => {
+    const x = s.rows[u] || {};
+    r.querySelector('.nm').value = typeof x.nm === 'string' ? x.nm.slice(0, 12) : '';
+    r.querySelector('.raw').value = typeof x.raw === 'string' ? x.raw : '';
+    r.querySelector('.prev').value = typeof x.prev === 'string' ? x.prev : '';
+    r.querySelector('.prk').value = /^[1-4]$/.test(x.prk || '') && Number(x.prk) <= MODE ? x.prk : '';
+    r.querySelectorAll('.sign')[0].setAttribute('aria-pressed', x.rn === true ? 'true' : 'false');
+    r.querySelectorAll('.sign')[1].setAttribute('aria-pressed', x.pn === true ? 'true' : 'false');
+  });
+}
+function setMode(m) {
+  MODEV = m;
+  document.body.classList.toggle('m-fin', m === 'fin');
+  document.querySelectorAll('.seg button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.m === m)));
+}
+
+// ---- 出す ----
+const nameOf = (rows, u) => rows[u].nm || WINDS[u] + '家';
+function render() {
+  const rows = readAll(), fin = MODEV === 'fin';
+  $('honba').textContent = HONBAV; $('kyotaku').textContent = KYOTAKUV;
+  $('outttl').textContent = fin ? '優勝（2半荘の合計で1位）に要るアガリ' : 'トップに要るアガリ';
+  const out = $('out'), lack = rows.filter(r => r.raw === null).length;
+  // 点棒の合計（供託を入れて、持ち点×人数になるはず）
+  const sumEl = $('sum');
+  if (!lack && rows.every(r => !Number.isNaN(r.raw))) {
+    const sum = rows.reduce((a, r) => a + r.raw * 100, 0) + KYOTAKUV * 1000, want = CFG.start * MODE;
+    sumEl.innerHTML = sum === want ? '<p class="small">合計 ' + fmt(sum) + '点（供託を入れて）。合っています。</p>'
+      : '<p class="warn">合計が ' + fmt(sum) + '点です（供託を入れて ' + fmt(want) + '点のはず）。点棒か供託を確かめてください。</p>';
+  } else sumEl.innerHTML = '';
+  if (rows.some(r => Number.isNaN(r.raw) || (r.raw !== null && (r.raw < -2000 || r.raw > 9999)))) { out.innerHTML = '<p class="warn">点棒は百点単位の整数で入れてください（25,300点なら 253）。</p>'; return; }
+  if (lack) { out.innerHTML = '<div class="hint">' + MODE + '人の点棒を入れると、ここに出ます（あと' + lack + '人）。</div>'; return; }
+  if (fin) {
+    if (rows.some(r => Number.isNaN(r.prev))) { out.innerHTML = '<p class="warn">1半荘目のポイントは、小数1桁までの数で入れてください（例 23.4）。</p>'; return; }
+    const pl = rows.filter(r => r.prev === null).length;
+    if (pl) { out.innerHTML = '<div class="hint">決勝1半荘目のポイントを入れると、ここに出ます（あと' + pl + '人）。ポイントは対戦結果（点数入力）のページで見られます。</div>'; return; }
+  }
+  // 計算は起家からの席の順
+  const st = {
+    raw: Array.from({ length: MODE }, (_, e) => rows[uOf(e)].raw * 100),
+    prev: Array.from({ length: MODE }, (_, e) => fin ? rows[uOf(e)].prev : 0),
+    prk: Array.from({ length: MODE }, (_, e) => rows[uOf(e)].prk),
+    honba: HONBAV, kyotaku: KYOTAKUV
+  };
+  const d = MODE - 1;
+  // いまの並び（この点棒で終わったら。供託は入れない）
+  let order;
+  const T0 = fin ? totalsOf(st.raw, st) : null;
+  if (fin) order = T0.slice().sort((a, b) => b.total - a.total || (a.i === b.i ? 0 : beats(a, b, st.prk) ? -1 : beats(b, a, st.prk) ? 1 : a.i - b.i)).map(x => x.i);
+  else order = st.raw.map((raw, i) => ({ raw, i })).sort((a, b) => b.raw - a.raw || uOf(a.i) - uOf(b.i)).map(x => x.i);
+  let h = '';
+  order.forEach((w, k) => {
+    const u = uOf(w), oya = w === d;
+    const hows = ['tsumo'].concat(Array.from({ length: MODE }, (_, i) => i).filter(i => i !== w).sort((a, b) => uOf(a) - uOf(b)));
+    const cs = hows.map(how => {
+      const kind = (oya ? 'o' : 'k') + (how === 'tsumo' ? 't' : 'r');
+      const c = fin ? condOf(b => champBy(st, w, how, b), how === 'tsumo') : condOf(b => topBy(st, w, how, b, false), how === 'tsumo');
+      const t = fin ? null : condOf(b => topBy(st, w, how, b, true), how === 'tsumo');
+      return { how, kind, c, t };
+    });
+    // 見出し: 名前・風・いまの順位
+    let now;
+    if (fin) {
+      const me = T0[w], top = T0[order[0]], gap = top.total - me.total;
+      now = '点棒 ' + fmt(st.raw[w]) + '点 ／ 1半荘目 ' + fpt(st.prev[w]) + ' ＋ いま ' + fpt(me.hpts) + ' ＝ <b>総合 ' + fpt(me.total) + '</b>'
+        + '<br>いま総合' + (k + 1) + '位' + (k ? (gap ? '（1位まで ' + pt1(gap) + 'pt）' : '（1位と同点）') : '');
+    } else {
+      // 同じ点棒の人は同じ順位（「同点2位」など）
+      const gap = st.raw[order[0]] - st.raw[w], rk = 1 + st.raw.filter(v => v > st.raw[w]).length, same = st.raw.filter(v => v === st.raw[w]).length > 1;
+      now = '<b>' + fmt(st.raw[w]) + '点</b> ／ いま' + (same ? '同点' : '') + rk + '位' + (gap ? '（トップまで ' + fmt(gap) + '点）' : '');
+    }
+    const r1 = fin ? k === 0 : st.raw[w] === st.raw[order[0]];
+    h += '<div class="card res"><div class="hd"><span class="who">' + esc(nameOf(rows, u)) + '</span>' + (rows[u].nm ? '<span class="tag">' + WINDS[u] + '家</span>' : '') + (oya ? '<span class="tag oya">親</span>' : '') + (r1 ? '<span class="tag r1">いま1位</span>' : '') + '</div>'
+      + '<div class="now">' + now + '</div>';
+    const goal = fin ? '優勝' : 'トップ';
+    if (cs.every(y => y.c.any)) h += '<p class="allok">アガれば、どの手でも' + goal + '</p>';
+    else if (cs.every(y => y.c.none) && (fin || cs.every(y => y.t.none))) h += '<p class="allng">この局のアガリでは' + goal + 'に届きません（ダブル役満でも）</p>';
+    else {
+      h += '<ul class="ways">' + cs.map(({ how, kind, c, t }) => {
+        const hu = uOf(how), wl = WINDS[hu] + '家' + (how === d ? '・親' : '') + 'から';
+        const what = how === 'tsumo' ? 'ツモ' : rows[hu].nm ? esc(rows[hu].nm) + '<span class="small">' + wl + '</span>' : wl;
+        const need = c.any ? '<b class="need any">どの手でも</b>' : c.none ? '<b class="need none">届かない</b>' : '<b class="need">' + payText(kind, c.b) + ' 以上</b>';
+        const notes = [];
+        if (c.none) notes.push('ダブル役満でも足りません');
+        else if (!c.any) notes.push('目安 ' + c.hint + 'から' + (c.gap.length ? '（ただし ' + c.gap.map(b => payText(kind, b)).join('・') + ' では届きません）' : ''));
+        // 同点のトップ（この半荘のトップのときだけ。順位点を分ける）
+        if (t && t.b !== undefined && (c.none || (!c.any && t.b < c.b))) notes.push(payText(kind, t.b) + ' なら同点トップ（順位点を分けます）');
+        return '<li><span class="how">' + what + '</span><span>' + need + notes.map(s => '<span class="small">' + s + '</span>').join('') + '</span></li>';
+      }).join('') + '</ul>';
+    }
+    if (oya) h += '<p class="onote">' + (fin ? '親は、アガってこの半荘のトップ（同点も）なら終われます。総合1位でも、この半荘のトップでなければ続きます。'
+      : '親は、アガってトップ（同点も）なら、アガリやめで終われます。トップでなければ続きます。') + '</p>';
+    h += '</div>';
+  });
+  out.innerHTML = h;
+}
+function notesText() {
+  const hb = HONBA(), o = MODE === 4 ? '南4局' : '南3局';
+  return '点は早見表の点（本場を足す前）です。本場（ロン' + fmt(hb.ron) + '点・ツモ1人' + fmt(hb.tsumo) + '点）と供託は、計算に入れてあります。'
+    + 'リーチをかけてアガると、出したリーチ棒は戻るので、要る点は同じです（リーチで1翻増えます）。'
+    + '入れていないもの: 流局（ノーテン罰符）・ほかの人どうしのアガリ・ダブロン・これから出るリーチ棒。'
+    + '決勝の総合が同点なら、予選の順位が上の人が上です（予選の順位を入れていない人との同点は、届かない側で数えます）。' + o + 'の親が続けて連荘しても、親は同じなので、点棒と本場を入れ直せば使えます。';
+}
+
+// ---- 動き ----
+function bind() {
+  const box = $('seats');
+  box.innerHTML = Array.from({ length: MODE }, (_, u) => seatHtml(u)).join('');
+  box.addEventListener('input', () => { render(); save(); });
+  box.addEventListener('change', () => { render(); save(); });
+  box.addEventListener('click', ev => {
+    const b = ev.target.closest('.sign');
+    if (!b) return;
+    b.setAttribute('aria-pressed', String(b.getAttribute('aria-pressed') !== 'true'));
+    render(); save();
+  });
+  // PC のホイールで数が変わらないように、回したら欄から抜ける（点数入力ページと同じ）
+  box.querySelectorAll('input[type=number]').forEach(inp => inp.addEventListener('wheel', () => { if (document.activeElement === inp) inp.blur(); }, { passive: true }));
+  document.querySelectorAll('.stp button').forEach(b => b.addEventListener('click', () => {
+    const k = b.dataset.k, dv = Number(b.dataset.d);
+    if (k === 'honba') HONBAV = Math.max(0, Math.min(20, HONBAV + dv)); else KYOTAKUV = Math.max(0, Math.min(20, KYOTAKUV + dv));
+    render(); save();
+  }));
+  document.querySelectorAll('.seg button').forEach(b => b.addEventListener('click', () => { setMode(b.dataset.m); render(); save(); }));
+  $('clr').addEventListener('click', () => {
+    box.querySelectorAll('.raw').forEach(i => { i.value = ''; });
+    box.querySelectorAll('.raw').forEach(i => i.parentNode.querySelector('.sign').setAttribute('aria-pressed', 'false'));
+    HONBAV = 0; KYOTAKUV = 0; render(); save();
+  });
+  $('clrall').addEventListener('click', () => {
+    box.querySelectorAll('input').forEach(i => { i.value = ''; });
+    box.querySelectorAll('select').forEach(s => { s.value = ''; });
+    box.querySelectorAll('.sign').forEach(s => s.setAttribute('aria-pressed', 'false'));
+    HONBAV = 0; KYOTAKUV = 0; render(); save();
+  });
+}
+function applyTheme(c) {
+  if (/^#[0-9a-fA-F]{6}$/.test(c.color || '')) {
+    document.documentElement.style.setProperty('--accent', c.color);
+    const m = document.querySelector('meta[name="theme-color"]'); if (m) m.setAttribute('content', c.color);
+  }
+}
+// 切り替えボタン（ルール・早見表は会のフォルダの .html。対戦表はくじの会だけ。結果を見た端末は「対戦結果」。ほかのページと同じ考え方）
+function pageLinks(c) {
+  ['rule', 'tensu'].forEach(k => {
+    const u = /^[a-z0-9-]{1,30}\.html$/.test(c[k] || '') ? '../' + CONF + c[k] : '';
+    document.querySelectorAll('.pnav a.' + k).forEach(a => { a.hidden = !u; if (u) a.setAttribute('href', u); });
+  });
+  let end = false;
+  try { end = localStorage.getItem('halukai:end:' + G) === c.kai; } catch (e) {}
+  document.querySelectorAll('.pnav a.score').forEach(a => { a.hidden = false; a.textContent = end ? '対戦結果' : '点数入力'; });
+}
+function setup(msg) { $('setup').textContent = msg; $('setup').hidden = !msg; }
+const bust = u => u + (u.includes('?') ? '&' : '?') + 't=' + Date.now();
+async function load() {
+  if (!G_OK) { setup('会の名前（URL の ?g=）の形が違います。'); return; }
+  let c;
+  try { const r = await fetch(bust('../' + CONF + 'taikai.json'), { cache: 'no-store' }); if (!r.ok) throw new Error('http ' + r.status); c = await r.json(); }
+  catch (e) { setup('この会（' + G + '）の大会設定（taikai.json）を読めませんでした。少し待ってから開き直してください。'); return; }
+  if (!c || !KAI_RE.test(String(c.kai || '')) || (c.mode !== 3 && c.mode !== 4) || !Number.isInteger(c.start) || !Number.isInteger(c.return) || !c.uma || typeof c.uma !== 'object') { setup('大会設定（taikai.json）の書き方が違います。'); return; }
+  CFG = c; MODE = c.mode; OKA = (c.return - c.start) * c.mode / 100;
+  applyTheme(c); pageLinks(c);
+  const o = MODE === 4 ? '南4局' : '南3局';
+  document.title = 'オーラス条件ナビ' + (c.title ? '（' + c.title + '）' : '');
+  $('sub').textContent = (c.title ? c.title + '・' : '') + o + '、何をアガればトップ？';
+  $('orasname').textContent = o;
+  $('how').textContent = 'いまの風の順に入れます（親が東家）。00は打ちません（25,300点 → 253）。マイナスは「−」ボタンで付けます。名前は空でもかまいません。入れた中身は、この端末にだけ残ります。';
+  $('notes').textContent = notesText();
+  bind(); restore(); setMode(MODEV);
+  $('main').hidden = false;
+  render();
+}
+load();
+</script>
+</body>
+</html>

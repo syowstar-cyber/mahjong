@@ -106,7 +106,7 @@ summary{cursor:pointer;font-weight:700;margin:-8px -12px;padding:8px 12px}
     <h1 id="ttl">🀄</h1>
     <div class="sub" id="sub">読み込み中…</div>
   </header>
-  <nav class="pnav" aria-label="ページ切り替え"><a href="../">トップ</a><a class="score" href="./" aria-current="page" hidden>点数入力</a><a class="rule" href="#" hidden>ルール</a><a class="tensu" href="#" hidden>早見表</a><a class="kuji" href="../kuji/" hidden>対戦表</a></nav>
+  <nav class="pnav" aria-label="ページ切り替え"><a href="../">トップ</a><a class="score" href="./" aria-current="page" hidden>点数入力</a><a class="rule" href="#" hidden>ルール</a><a class="tensu" href="#" hidden>早見表</a><a class="oras" href="../oras/">オーラス条件</a></nav>
 
   <div id="setup" class="hint" hidden></div>
 
@@ -167,7 +167,7 @@ summary{cursor:pointer;font-weight:700;margin:-8px -12px;padding:8px 12px}
     <div id="results"></div>
   </details>
   </div>
-  <nav class="pnav" aria-label="ページ切り替え"><a href="../">トップ</a><a class="score" href="./" aria-current="page" hidden>点数入力</a><a class="rule" href="#" hidden>ルール</a><a class="tensu" href="#" hidden>早見表</a><a class="kuji" href="../kuji/" hidden>対戦表</a></nav>
+  <nav class="pnav" aria-label="ページ切り替え"><a href="../">トップ</a><a class="score" href="./" aria-current="page" hidden>点数入力</a><a class="rule" href="#" hidden>ルール</a><a class="tensu" href="#" hidden>早見表</a><a class="oras" href="../oras/">オーラス条件</a></nav>
 </div>
 
 <script>
@@ -204,7 +204,7 @@ function pageLinks(c) {
     const u = /^[a-z0-9-]{1,30}\.html$/.test(c[k] || '') ? '../' + CONF + c[k] : '';
     document.querySelectorAll('.pnav a.' + k).forEach(a => { a.hidden = !u || end; if (u) a.setAttribute('href', u); });
   });
-  document.querySelectorAll('.pnav a.kuji').forEach(a => { a.hidden = !/^\d{4}-\d{2}-\d{2}$/.test(c.kuji || '') || end; });
+  document.querySelectorAll('.pnav a.oras').forEach(a => { a.hidden = end; });
   scoreLink(end);
 }
 // 点数入力のボタンとこのページの呼び名。結果が出たら「対戦結果」にする（点数はすべて入って、見るだけのページになる。2026-11-14 主催「点数入力を対戦結果として確定させて」）。
@@ -225,7 +225,7 @@ const seenKai = k => { try { return !!k && localStorage.getItem(END_KEY) === k; 
 const endSeen = () => !!CFG && seenKai(CFG.kai);
 const rememberEnd = on => { try { if (on) localStorage.setItem(END_KEY, CFG.kai); else localStorage.removeItem(END_KEY); } catch (e) {} };
 const endView = () => resultDone() || (!LOADED && endSeen());
-const hideRuleLinks = () => { const end = endView(); if (end) document.querySelectorAll('.pnav a.rule, .pnav a.tensu, .pnav a.kuji').forEach(a => { a.hidden = true; }); scoreLink(end); };
+const hideRuleLinks = () => { const end = endView(); if (end) document.querySelectorAll('.pnav a.rule, .pnav a.tensu, .pnav a.oras').forEach(a => { a.hidden = true; }); scoreLink(end); };
 // 大会設定の locked に全部の半荘が入ったか（トップページ・幹部用・運営用の allFixed と同じ。どれかを直したら、ほかも直す）。入った回は、このページを出さずにトップページ（結果）へ移る
 const allFixed = c => {
   const f = c.final || {}, ls = (c.locked || []).map(String);
@@ -1282,7 +1282,7 @@ async function load() {
   const hold = $('main').hidden && !!API && !UNEI && !endSeen() && /^\d{4}-\d{2}-\d{2}$/.test(c.date || '') && c.date <= today();
   const show = () => { pageLinks(CFG); $('main').hidden = false; entryState(); };
   const timer = hold ? setTimeout(show, 4000) : 0;
-  if (hold) { $('sub').textContent = '読み込み中…'; document.querySelectorAll('.pnav a.rule, .pnav a.tensu, .pnav a.kuji').forEach(a => { a.hidden = true; }); scoreLink(null); }
+  if (hold) { $('sub').textContent = '読み込み中…'; document.querySelectorAll('.pnav a.rule, .pnav a.tensu, .pnav a.oras').forEach(a => { a.hidden = true; }); scoreLink(null); }
   else $('main').hidden = false;
   if (!API) notes.push('点数の保存先がまだ設定されていません。送信はできません。');
   setup(notes.join(' '));
@@ -1314,7 +1314,7 @@ const SH = G_OK ? readShell() : null;
 // 前に結果を見た回（写しの kai）と、開催日（写しの date）から後で結果が出たかをまだ確かめていない間は、ルール・早見表・対戦表のボタンを開いた瞬間から出さない
 // （大会設定を読むまでの間に一瞬出ないように。開催日から後は、受け口の返事を待ってから出し分ける。2026-11-14 主催）
 // 点数入力のボタンは、前に結果を見た回なら「対戦結果」で出し、結果が出たかを確かめていない間は出さない（scoreLink）
-if (SH) { applyTheme(SH); pageLinks(SH); setTitle(SH.title); if (seenKai(SH.kai) || (/^\d{4}-\d{2}-\d{2}$/.test(SH.date || '') && SH.date <= today())) { document.querySelectorAll('.pnav a.rule, .pnav a.tensu, .pnav a.kuji').forEach(a => { a.hidden = true; }); scoreLink(seenKai(SH.kai) || null); } }
+if (SH) { applyTheme(SH); pageLinks(SH); setTitle(SH.title); if (seenKai(SH.kai) || (/^\d{4}-\d{2}-\d{2}$/.test(SH.date || '') && SH.date <= today())) { document.querySelectorAll('.pnav a.rule, .pnav a.tensu, .pnav a.oras').forEach(a => { a.hidden = true; }); scoreLink(seenKai(SH.kai) || null); } }
 load();
 // ホーム画面のアプリ用の読み込みの手伝い（kai/sw.js）。試験の写しでは使わない
 if ('serviceWorker' in navigator && window.KAI_CONF_DIR === undefined) navigator.serviceWorker.register('../sw.js', { scope: '../' }).catch(() => {});

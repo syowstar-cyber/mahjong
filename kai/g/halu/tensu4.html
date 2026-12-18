@@ -70,7 +70,7 @@ table.sc td.man{background:var(--soft)!important;color:var(--accent);font-weight
     <h1 id="ttl">🀄 四麻Halu杯 点数早見表</h1>
     <div class="sub">草案（2026-11-18）。4人麻雀の点数です。</div>
   </header>
-  <nav class="pnav" aria-label="ページ切り替え"><a href="../../">トップ</a><a class="score" href="../../score/">点数入力</a><a href="rule4.html">ルール</a><a href="tensu4.html" aria-current="page">早見表</a><a class="kuji" href="../../kuji/" hidden>対戦表</a></nav>
+  <nav class="pnav" aria-label="ページ切り替え"><a href="../../">トップ</a><a class="score" href="../../score/">点数入力</a><a href="rule4.html">ルール</a><a href="tensu4.html" aria-current="page">早見表</a><a class="oras" href="../../oras/">オーラス条件</a></nav>
   <div class="other" id="other" hidden><p><b>このページは四麻の点数早見表です。</b></p><p id="other-t"></p><p id="other-p"><a id="other-a" href="#">今の回のルールを開く</a></p></div>
   <h2 id="keisan" style="margin-top:14px">点数の計算</h2>
   <div class="card">
@@ -223,7 +223,7 @@ table.sc td.man{background:var(--soft)!important;color:var(--accent);font-weight
 <p class="src">点数は、ルールの10章の点数表と同じです。細かい解釈で迷ったときは、運営が判断します。</p>
 
   </main>
-  <nav class="pnav" aria-label="ページ切り替え"><a href="../../">トップ</a><a class="score" href="../../score/">点数入力</a><a href="rule4.html">ルール</a><a href="tensu4.html" aria-current="page">早見表</a><a class="kuji" href="../../kuji/" hidden>対戦表</a></nav>
+  <nav class="pnav" aria-label="ページ切り替え"><a href="../../">トップ</a><a class="score" href="../../score/">点数入力</a><a href="rule4.html">ルール</a><a href="tensu4.html" aria-current="page">早見表</a><a class="oras" href="../../oras/">オーラス条件</a></nav>
   <a class="top" href="#" title="上へ">↑</a>
 </div>
 <script>
@@ -344,7 +344,7 @@ function shell(c) {
   const k = kindOf(c), t = k === KIND && c.title ? c.title + ' 点数早見表' : '';
   document.title = t || DOC0;
   ttlWords($('ttl'), t || TTL0.replace('🀄 ', ''));
-  document.querySelectorAll('.pnav a.kuji').forEach(a => { a.hidden = !/^\d{4}-\d{2}-\d{2}$/.test(c.kuji || ''); });
+  document.querySelectorAll('.pnav a.oras').forEach(a => { a.hidden = false; });
   otherKind(c, k);
 }
 // 今の回が別の種類のときの案内（種類が分からないときは出さない）。リンクは今の回の早見表、無ければ今の回のルール
