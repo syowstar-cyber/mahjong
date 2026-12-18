@@ -99,9 +99,9 @@ body.m-fin .fin{display:flex}
 <div class="wrap">
   <header>
     <h1 id="ttl"><span class="w">🀄 オーラス条件ナビ</span></h1>
-    <div class="sub" id="sub">南4局、何をアガればトップ？</div>
+    <div class="sub" id="sub">最後の局、何をアガればトップ？</div>
   </header>
-  <nav class="pnav" aria-label="ページ切り替え"><a href="../">トップ</a><a class="score" href="../score/" hidden>点数入力</a><a class="rule" href="#" hidden>ルール</a><a class="tensu" href="#" hidden>早見表</a><a class="oras" href="./" aria-current="page">オーラス条件</a></nav>
+  <nav class="pnav" aria-label="ページ切り替え"><a href="../">トップ</a><a class="score" href="../score/" hidden>点数入力</a><a class="rule" href="#" hidden>ルール</a><a class="tensu" href="#" hidden>早見表</a><a class="oras" href="./" aria-current="page">オーラス</a></nav>
 
   <div id="setup" class="hint" hidden></div>
 
@@ -111,7 +111,7 @@ body.m-fin .fin{display:flex}
     <button type="button" data-m="fin" aria-pressed="false">決勝の優勝<small>決勝2半荘目（2半荘の合計）</small></button>
   </div>
 
-  <h2 id="inh">1. いまの点棒（<span id="orasname">南4局</span>）</h2>
+  <h2 id="inh">1. いまの点棒（最後の局）</h2>
   <p class="small" id="how"></p>
   <div class="card" id="seats"></div>
   <div class="card">
@@ -128,7 +128,7 @@ body.m-fin .fin{display:flex}
   <p class="small" id="notes"></p>
   </div>
 
-  <nav class="pnav" aria-label="ページ切り替え"><a href="../">トップ</a><a class="score" href="../score/" hidden>点数入力</a><a class="rule" href="#" hidden>ルール</a><a class="tensu" href="#" hidden>早見表</a><a class="oras" href="./" aria-current="page">オーラス条件</a></nav>
+  <nav class="pnav" aria-label="ページ切り替え"><a href="../">トップ</a><a class="score" href="../score/" hidden>点数入力</a><a class="rule" href="#" hidden>ルール</a><a class="tensu" href="#" hidden>早見表</a><a class="oras" href="./" aria-current="page">オーラス</a></nav>
 </div>
 <a class="top" href="#" aria-label="一番上へ">↑</a>
 
@@ -355,6 +355,10 @@ function render() {
     if (rows.some(r => Number.isNaN(r.prev))) { out.innerHTML = '<p class="warn">1半荘目のポイントは、小数1桁までの数で入れてください（例 23.4）。</p>'; return; }
     const pl = rows.filter(r => r.prev === null).length;
     if (pl) { out.innerHTML = '<div class="hint">決勝1半荘目のポイントを入れると、ここに出ます（あと' + pl + '人）。ポイントは対戦結果（点数入力）のページで見られます。</div>'; return; }
+    // 1半荘目のポイントの合計は、順位点の合計が0の会なら必ず0.0（点棒の合計−返しの合計＋オカ＝0）。打ち間違い（23.4 を 234）に気づけるよう、知らせだけ出す（計算は止めない）
+    const ps = rows.reduce((a, r) => a + r.prev, 0);
+    if (Array.isArray(CFG.uma) && CFG.uma.reduce((a, x) => a + x, 0) === 0 && ps !== 0)
+      sumEl.innerHTML += '<p class="warn">1半荘目のポイントの合計が ' + fpt(ps) + ' です（' + MODE + '人の合計は 0.0 になるはず）。打ち間違いがないか確かめてください。</p>';
   }
   // 計算は起家からの席の順
   const st = {
@@ -369,7 +373,7 @@ function render() {
   const T0 = fin ? totalsOf(st.raw, st) : null;
   if (fin) order = T0.slice().sort((a, b) => b.total - a.total || (a.i === b.i ? 0 : beats(a, b, st.prk) ? -1 : beats(b, a, st.prk) ? 1 : a.i - b.i)).map(x => x.i);
   else order = st.raw.map((raw, i) => ({ raw, i })).sort((a, b) => b.raw - a.raw || uOf(a.i) - uOf(b.i)).map(x => x.i);
-  let h = '';
+  let h = '', anyTie = false;
   order.forEach((w, k) => {
     const u = uOf(w), oya = w === d;
     const hows = ['tsumo'].concat(Array.from({ length: MODE }, (_, i) => i).filter(i => i !== w).sort((a, b) => uOf(a) - uOf(b)));
@@ -383,7 +387,7 @@ function render() {
     let now;
     if (fin) {
       const me = T0[w], top = T0[order[0]], gap = top.total - me.total;
-      now = '点棒 ' + fmt(st.raw[w]) + '点 ／ 1半荘目 ' + fpt(st.prev[w]) + ' ＋ いま ' + fpt(me.hpts) + ' ＝ <b>総合 ' + fpt(me.total) + '</b>'
+      now = '点棒 ' + fmt(st.raw[w]) + '点 ／ 1半荘目 ' + fpt(st.prev[w]) + ' ＋ この半荘 ' + fpt(me.hpts) + '（いま終われば）＝ <b>総合 ' + fpt(me.total) + '</b>'
         + '<br>いま総合' + (k + 1) + '位' + (k ? (gap ? '（1位まで ' + pt1(gap) + 'pt）' : '（1位と同点）') : '');
     } else {
       // 同じ点棒の人は同じ順位（「同点2位」など）
@@ -404,23 +408,33 @@ function render() {
         const notes = [];
         if (c.none) notes.push('ダブル役満でも足りません');
         else if (!c.any) notes.push('目安 ' + c.hint + 'から' + (c.gap.length ? '（ただし ' + c.gap.map(b => payText(kind, b)).join('・') + ' では届きません）' : ''));
-        // 同点のトップ（この半荘のトップのときだけ。順位点を分ける）
-        if (t && t.b !== undefined && (c.none || (!c.any && t.b < c.b))) notes.push(payText(kind, t.b) + ' なら同点トップ（順位点を分けます）');
+        // 同点のトップ（この半荘のトップのときだけ）。分け方は予選・決勝と順位決定戦で違うので、下の※で書く
+        const tb = tieNoteB(c, t, how === 'tsumo');
+        if (tb !== null) { notes.push(payText(kind, tb) + ' なら同点トップ ※'); anyTie = true; }
         return '<li><span class="how">' + what + '</span><span>' + need + notes.map(s => '<span class="small">' + s + '</span>').join('') + '</span></li>';
       }).join('') + '</ul>';
     }
+    // 予選の時間切れの局は「規定時間が来た局で終わり、その局は最後まで打ちます」（rule4.html 2章「時間制限」）。トップの判定は点棒だけなので、計算は南4局と同じ
     if (oya) h += '<p class="onote">' + (fin ? '親は、アガってこの半荘のトップ（同点も）なら終われます。総合1位でも、この半荘のトップでなければ続きます。'
-      : '親は、アガってトップ（同点も）なら、アガリやめで終われます。トップでなければ続きます。') + '</p>';
+      : '親は、南4局なら、アガってトップ（同点も）でアガリやめできます。トップでなければ続きます。予選の時間切れの局は、ルールのとおり、その局で終わります。') + '</p>';
     h += '</div>';
   });
+  if (anyTie) h += '<p class="small">※ 同点トップ: 予選と決勝1半荘目は、順位点を分けます。順位決定戦は、予選の順位が上の人が上です（予選の順位が下の人は、単独トップが要ります）。</p>';
   out.innerHTML = h;
+}
+// 同点トップの添え書きに出す手の基本点（この半荘のトップのときだけ。出さないなら null）。単独のトップに要る手より小さく、ちょうど同点になる一番小さい手。
+// 同点の判定がどの手でも真（t.any）なら、一番小さい手がちょうど同点（単独のトップには届かないので）。前は t.any のとき添え書きが出なかった（2026-12-19 のレビュー）
+function tieNoteB(c, t, tsumo) {
+  if (!t || t.none || c.any) return null;
+  const tb = t.any ? Math.min(...handsOf(tsumo).map(x => x.b)) : t.b;
+  return c.none || tb < c.b ? tb : null;
 }
 function notesText() {
   const hb = HONBA(), o = MODE === 4 ? '南4局' : '南3局';
   return '点は早見表の点（本場を足す前）です。本場（ロン' + fmt(hb.ron) + '点・ツモ1人' + fmt(hb.tsumo) + '点）と供託は、計算に入れてあります。'
     + 'リーチをかけてアガると、出したリーチ棒は戻るので、要る点は同じです（リーチで1翻増えます）。'
     + '入れていないもの: 流局（ノーテン罰符）・ほかの人どうしのアガリ・ダブロン・これから出るリーチ棒。'
-    + '決勝の総合が同点なら、予選の順位が上の人が上です（予選の順位を入れていない人との同点は、届かない側で数えます）。' + o + 'の親が続けて連荘しても、親は同じなので、点棒と本場を入れ直せば使えます。';
+    + '決勝の総合が同点なら、予選の順位が上の人が上です（予選の順位を入れていない人との同点は、届かない側で数えます）。' + o + 'で親が連荘したら、点棒と本場を入れ直せば使えます。';
 }
 
 // ---- 動き ----
@@ -483,9 +497,8 @@ async function load() {
   applyTheme(c); pageLinks(c);
   const o = MODE === 4 ? '南4局' : '南3局';
   document.title = 'オーラス条件ナビ' + (c.title ? '（' + c.title + '）' : '');
-  $('sub').textContent = (c.title ? c.title + '・' : '') + o + '、何をアガればトップ？';
-  $('orasname').textContent = o;
-  $('how').textContent = 'いまの風の順に入れます（親が東家）。00は打ちません（25,300点 → 253）。マイナスは「−」ボタンで付けます。名前は空でもかまいません。入れた中身は、この端末にだけ残ります。';
+  $('sub').textContent = (c.title ? c.title + '・' : '') + '最後の局、何をアガればトップ？';
+  $('how').textContent = o + 'と、予選の時間切れで最後になった局で使えます。いまの風の順に入れます（親が東家）。00は打ちません（25,300点 → 253）。マイナスは「−」ボタンで付けます。名前は空でもかまいません。入れた中身は、この端末にだけ残ります。';
   $('notes').textContent = notesText();
   bind(); restore(); setMode(MODEV);
   $('main').hidden = false;
