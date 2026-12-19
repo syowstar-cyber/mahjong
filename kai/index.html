@@ -139,8 +139,13 @@ table.pre .nm{text-align:left;position:sticky;left:0;z-index:1;background:var(--
 table.pre th.nm{background:#ececE8;z-index:2}
 table.pre tr:nth-child(even) td.nm{background:var(--card2)}
 table.pre td.sum{font-weight:700}
-/* 切り替えボタンの並びを丸ごと隠すとき（全部の半荘が確定した回）。.pnav の display:flex が hidden に勝つため */
-.pnav[hidden]{display:none}
+table.pre td.gm{line-height:1.3}
+table.pre td.gm b,table.pre td.gm span{display:block}
+table.pre td.gm b.c1{color:var(--accent)}
+table.pre td.gm span{font-size:.85rem}
+table.pre td.gm span.neg{color:var(--ng)}
+/* 全部の半荘が確定した回は、切り替えボタンをトップと個人成績だけにする（navShow） */
+.pnav.fin a:not([aria-current]):not(.kojin){display:none}
 .top{position:fixed;right:12px;bottom:12px;background:var(--accent);color:var(--accent-fg);border-radius:50%;width:48px;height:48px;font-size:1.3rem;font-weight:bold;display:none;align-items:center;justify-content:center;text-decoration:none;box-shadow:0 2px 8px rgba(0,0,0,.3)}.top.on{display:flex}
 </style>
 <script src="fresh.js" defer></script>
@@ -151,7 +156,7 @@ table.pre td.sum{font-weight:700}
     <h1 id="ttl">🀄 トップページ</h1>
     <div class="sub" id="sub">読み込み中…</div>
   </header>
-  <nav class="pnav" aria-label="ページ切り替え"><a href="./" aria-current="page">トップ</a><a class="score" href="score/" hidden>点数入力</a><a class="rule" href="#" hidden>ルール</a><a class="tensu" href="#" hidden>早見表</a><a class="oras" href="oras/">オーラス</a></nav>
+  <nav class="pnav" aria-label="ページ切り替え"><a href="./" aria-current="page">トップ</a><a class="score" href="score/" hidden>点数入力</a><a class="rule" href="#" hidden>ルール</a><a class="tensu" href="#" hidden>早見表</a><a class="oras" href="oras/">オーラス</a><a class="kojin" href="kojin/">個人成績</a></nav>
 
   <div id="setup" class="hint" hidden></div>
 
@@ -159,7 +164,7 @@ table.pre td.sum{font-weight:700}
   <a class="livego" id="livego" hidden></a>
   <div class="card result" id="result" hidden></div>
   <details id="tfold" hidden><summary>トータルの順位（参考）</summary><div id="tbox"></div></details>
-  <details id="pfold" hidden><summary>予選の成績（半荘ごとのpt）</summary><div id="pbox"></div></details>
+  <details id="pfold" hidden><summary>予選の成績（半荘ごとの着順とpt）</summary><div id="pbox"></div></details>
   <div id="remade" class="hint warn" hidden></div>
   <div class="next" id="next" hidden></div>
   <div class="card" id="info" hidden>
@@ -220,7 +225,7 @@ table.pre td.sum{font-weight:700}
   </details>
   </div>
   </div>
-  <nav class="pnav" aria-label="ページ切り替え"><a href="./" aria-current="page">トップ</a><a class="score" href="score/" hidden>点数入力</a><a class="rule" href="#" hidden>ルール</a><a class="tensu" href="#" hidden>早見表</a><a class="oras" href="oras/">オーラス</a></nav>
+  <nav class="pnav" aria-label="ページ切り替え"><a href="./" aria-current="page">トップ</a><a class="score" href="score/" hidden>点数入力</a><a class="rule" href="#" hidden>ルール</a><a class="tensu" href="#" hidden>早見表</a><a class="oras" href="oras/">オーラス</a><a class="kojin" href="kojin/">個人成績</a></nav>
 </div>
 
 <script>
@@ -281,8 +286,9 @@ function ttlWords(h, s) {
     const e = document.createElement('span'); e.className = 'w'; e.textContent = (i ? '' : '🀄 ') + w; h.appendChild(e);
   });
 }
-// 全部の半荘が確定した回は、切り替えボタンの並び（上と下）を出さない（点数入力＝対戦結果のページはトップへ移り、ルール・早見表・対戦表は結果の後は出さないため、トップだけが残る。2026-11-15 主催「1ページにまとめる」）
-const navShow = on => document.querySelectorAll('.pnav').forEach(n => { n.hidden = !on; });
+// 全部の半荘が確定した回は、切り替えボタン（上と下）をトップと個人成績だけにする（点数入力＝対戦結果のページはトップへ移り、ルール・早見表・対戦表は結果の後は出さないため。2026-11-15 主催「1ページにまとめる」）。
+// 個人成績は結果の後も見るので残す（2026-12-19 主催「個人成績のタブを作って」。前は並びごと出さなかった）
+const navShow = on => document.querySelectorAll('.pnav').forEach(n => { n.classList.toggle('fin', !on); });
 let CFG = null, KUMI = null, ROSTER = {}, DATA = null, LAST_LOAD = 0;
 // くじの会の型（kata.json）と、組み合わせ表（kumiawase.json）そのもの。KUMI は出す表（組み合わせ表に表がなければ、型と受け口のくじの番号から作った表。applyKuji）
 let KATA = null, KUMI0 = null;
@@ -703,14 +709,16 @@ function renderResult() {
   if (FINALS.length >= 2) { try { $('tbox').innerHTML = totalHtml(); $('tfold').hidden = false; } catch (e) {} }
   try { $('pbox').innerHTML = prelimHtml(); $('pfold').hidden = false; } catch (e) {}
 }
-// 予選の成績（半荘ごとのポイント。並びと数は点数入力ページの集計表と同じ）。抜け番の半荘は「抜け」
+// 予選の成績（半荘ごとの着順とポイント。並びと数は点数入力ページの集計表と同じ）。抜け番の半荘は「抜け」。
+// 半荘の欄は、上に着順（その卓で何着か）、下にポイント（2026-12-19 主催「一戦一戦が何位だったか分かるように結果のページに作って」。前はポイントだけ）
 function prelimHtml() {
   const rk = prelimStats(), td = (t, cls) => '<td class="' + [cls || '', t.startsWith('−') ? 'neg' : ''].join(' ').trim() + '">' + esc(t) + '</td>';
-  const notes = ['合計ポイントの順です。' + (PRELIM.length > 1 ? PRELIM[0] + '〜' + PRELIM[PRELIM.length - 1] : PRELIM[0]) + ' は半荘ごとのポイントです。' + (rk.some(x => PRELIM.some(r => !x.by[r] && restOf(r).includes(x.p))) ? '「抜け」は抜け番（0ポイント）です。' : '')];
+  const gm = b => '<td class="gm"><b' + (b.rank === 1 ? ' class="c1"' : '') + '>' + b.rank + '着</b><span' + (b.pts < 0 ? ' class="neg"' : '') + '>' + esc(fpt(b.pts)) + '</span></td>';
+  const notes = ['合計ポイントの順です。' + (PRELIM.length > 1 ? PRELIM[0] + '〜' + PRELIM[PRELIM.length - 1] : PRELIM[0]) + ' は半荘ごとの着順（その卓で何着か）とポイントです。' + (rk.some(x => PRELIM.some(r => !x.by[r] && restOf(r).includes(x.p))) ? '「抜け」は抜け番（0ポイント）です。' : '')];
   if (rk.some(x => x.tie || x.kime)) notes.push(heikin() ? '合計が同じ人は、平均順位が上の人を上にしています。それも同じなら、' + lastName() + 'の低い人です。' : nenrei() ? '合計が同じ人は、年齢が上の人を上にしています。' : '合計が同じ人は、同じ順位の数字で「同点」と出ます。');
   return '<div class="tw"><table class="pre"><thead><tr><th>順位</th><th class="nm">名前</th><th>合計</th>' + PRELIM.map(r => '<th>' + r + '</th>').join('') + '</tr></thead><tbody>'
     + rk.map(x => '<tr><td>' + x.rank + '位' + (x.tie ? ' 同点' : x.kime ? ' ' + esc(x.kime) : '') + '</td><td class="nm">' + esc(dn(x.p)) + '</td>' + td(x.n ? fpt(x.total) : '', 'sum')
-      + PRELIM.map(r => td(x.by[r] ? fpt(x.by[r].pts) : restOf(r).includes(x.p) ? '抜け' : '')).join('') + '</tr>').join('')
+      + PRELIM.map(r => x.by[r] ? gm(x.by[r]) : td(restOf(r).includes(x.p) ? '抜け' : '')).join('') + '</tr>').join('')
     + '</tbody></table></div><p class="small" style="margin:6px 0 0">' + notes.join('') + '</p>';
 }
 // トータルの順位（決勝2半荘目から後を除く＝全員が打った分。予選と、決勝1半荘目・順位決定戦のポイントの合計。2026-11-14 主催）。
@@ -941,7 +949,8 @@ function calcTable(raws) {
   }
   return res;
 }
-// 予選の順位。合計ポイントの大きい順。抜け番の半荘は0ポイント。合計が同じかたまりは会の決まり（tieCmp）で並べる（点数入力ページの prelimStats と同じ）
+// 予選の順位。合計ポイントの大きい順。抜け番の半荘は0ポイント。合計が同じかたまりは会の決まり（tieCmp）で並べる（点数入力ページの prelimStats と同じ）。
+// by の rank（その半荘の卓の着順）は、結果の「予選の成績」に出すために足した（2026-12-19。順位の計算には使わない）
 function prelimStats() {
   const st = {};
   const add = p => st[p] || (st[p] = { p, by: {}, total: 0, n: 0, pos: 0, last: 0 });
@@ -951,7 +960,7 @@ function prelimStats() {
     (rec.p || []).forEach((p, i) => {
       const x = add(p), v = res[i];
       if (!v) return;
-      x.by[r] = { pts: v.pts, table: t }; x.total += v.pts; x.n++;
+      x.by[r] = { pts: v.pts, table: t, rank: v.rank }; x.total += v.pts; x.n++;
       x.pos += (v.rank + v.hi) * 6;
       if (v.hi === MODE) x.last += 12 / (v.hi - v.rank + 1);
     });
