@@ -70,6 +70,27 @@ button{font:inherit;font-weight:700;cursor:pointer;border-radius:8px}
 .trail{font-size:1.25rem;font-weight:700;line-height:1.5}
 .trail span{white-space:nowrap}
 .trail span:last-child{color:var(--accent)}
+/* 推移のグラフ（順位・累計ポイント。2026-12-19 主催「順位の推移グラフと累計点数のグラフもつけて」）。線と点は会の色1色、文字は文字の色 */
+.charts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:0 12px}
+.chart.card{padding:10px 12px 6px}
+.chart figcaption{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:0 10px;line-height:1.4}
+.chart .ct{font-weight:700}
+.chart .cn{font-size:.8rem;color:var(--muted)}
+.chart .sw{vertical-align:-1px;margin-right:4px}
+.chart .band{fill:var(--accent);fill-opacity:.12}
+.cv{position:relative;margin-top:2px;touch-action:pan-y;-webkit-tap-highlight-color:transparent;border-radius:6px}
+.cv svg{display:block}
+.cv .gl{stroke:var(--line);stroke-width:1}
+.cv .z{stroke:var(--field);stroke-width:1}
+.cv .ln{fill:none;stroke:var(--accent);stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+.cv .ln.dash{stroke-dasharray:5 4}
+.cv .mk{fill:var(--accent);stroke:var(--card);stroke-width:2}
+.cv .tk{font-size:13px;fill:var(--muted);font-variant-numeric:tabular-nums}
+.cv .dl{font-size:14px;font-weight:700;fill:var(--fg);paint-order:stroke;stroke:var(--card);stroke-width:4px;stroke-linejoin:round}
+.cv .xh{stroke:var(--field);stroke-width:1}
+.cv .tip{position:absolute;top:0;z-index:1;pointer-events:none;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:4px 8px;box-shadow:0 2px 8px rgba(0,0,0,.15);font-size:.8rem;line-height:1.4;white-space:nowrap;color:var(--muted)}
+.cv .tip b{display:block;font-size:1.1rem;color:var(--fg)}
+.cv .tip span{display:block}
 /* 1日の流れ（左の線でつないだ段） */
 .flow{list-style:none;margin:0;padding:0}
 .flow>li{position:relative;padding:0 0 12px 28px}
@@ -126,6 +147,10 @@ button{font:inherit;font-weight:700;cursor:pointer;border-radius:8px}
       <select id="who"></select>
     </div>
     <div class="card sum" id="sum" aria-live="polite"></div>
+    <div class="charts" id="charts" hidden>
+      <figure class="card chart" id="rkfig"><figcaption><span class="ct">順位の推移</span><span class="cn" id="rknote"></span></figcaption><div class="cv" id="rkcv" tabindex="0" role="img"></div></figure>
+      <figure class="card chart" id="ptfig"><figcaption><span class="ct">累計ポイントの推移</span><span class="cn">予選の合計（pt）</span></figcaption><div class="cv" id="ptcv" tabindex="0" role="img"></div></figure>
+    </div>
     <h2 id="flowh">1日の流れ</h2>
     <ol class="flow" id="flow"></ol>
     <p class="small" id="flownote"></p>
@@ -139,6 +164,7 @@ button{font:inherit;font-weight:700;cursor:pointer;border-radius:8px}
 <script>
 // 個人成績（2026-12-19 主催「一人にフォーカスした結果を作って。個人成績のタブを作って その人の今日の1日の結果を流れで分かるようにして」）。
 // 名前を1人選ぶと、その人の半荘ごとの時刻・卓・同じ卓の人・点棒・着順・ポイントと、予選の合計・その時点の予選の順位・決勝の行き先・最終順位を、時間割の順に出す。
+// まとめの下に、順位の推移と累計ポイントの推移のグラフ（renderCharts）。
 // 受け口からは名前（名簿）・入力済みの卓と点数・当日の操作（時刻ずらし・確定）を読むだけで、何も送らない。
 // 読むのは、開いたとき・「最新を読み直す」・裏から2分以上たって戻ったときだけ（決まった間隔では読み直さない）。
 // 選んだ人は URL の #P番号 に置く（開き直しても同じ人）。はじめはトップで選んだ「自分の名前」。ここで選んでも、トップの自分の名前は変えない。
@@ -609,13 +635,157 @@ function renderFlow(p, ss) {
   if (junniOn()) notes.push('順位決定戦の着順は、卓の中の点棒の順です（同じ点棒は予選の順位が上の方）。');
   $('flownote').textContent = notes.join('');
 }
+// 推移のグラフ（2026-12-19 主催「順位の推移グラフと累計点数のグラフもつけて」）。
+// 順位: 予選の各半荘の後の予選の順位（steps の prk＝その半荘の全部の卓が入ったときだけ）。決勝があれば、最後に最終順位を破線でつなぐ。帯は決勝卓に入る順位（上位 決勝の卓の数×MODE 人）。
+// 累計ポイント: 予選の合計（steps の cum）。決勝はポイントで順位を決めない（順位決定戦は点棒）ので入れない。
+// 描くのは数字だけで、名前は出さない。点の上の数字は、いちばん良い所と最後だけ（ほかの数字は、触る・矢印キー・まとめの「予選の順位の動き」・下の流れで見る）
+let CH = null;
+const CH_H = 196;
+// 文字の幅の見積もり（数字は字の大きさの0.6、＋−は0.75、ほかは1字ぶん）
+const txtW = (s, fs) => [...String(s)].reduce((a, ch) => a + (/[0-9.,]/.test(ch) ? .6 : /[+\-−]/.test(ch) ? .75 : 1) * fs, 0);
+// 順位の目盛り。1位・MODE の倍数（5区切りくらい）・いちばん下・決勝卓の境目
+function rankTicks(n, k) {
+  const m = MODE * Math.max(1, Math.ceil(n / MODE / 5)), t = [1];
+  for (let v = m; v <= n; v += m) t.push(v);
+  const l = t[t.length - 1];
+  if (l !== n) { if (t.length > 1 && n - l < m / 2) t[t.length - 1] = n; else t.push(n); }
+  if (k > 1 && k < n && !t.includes(k)) t.push(k);
+  return t.sort((a, b) => a - b);
+}
+// ポイントの目盛り（0.1pt単位）。0を必ず入れて、4つ前後に区切る
+function ptTicks(lo, hi) {
+  lo = Math.min(lo, 0); hi = Math.max(hi, 0);
+  if (hi - lo < 40) { if (-lo > hi) lo = hi - 40; else hi = lo + 40; }
+  const raw = (hi - lo) / 4, mag = Math.pow(10, Math.floor(Math.log10(raw)));
+  const step = [1, 2, 2.5, 4, 5, 10].map(m => m * mag).find(s => s >= raw - 1e-9);
+  const out = [];
+  for (let v = Math.floor(lo / step) * step; v <= Math.ceil(hi / step) * step + 1e-9; v += step) out.push(Math.round(v));
+  return out;
+}
+const ptTick = v => (v > 0 ? '+' : v < 0 ? '−' : '') + (Math.abs(v) / 10).toLocaleString('ja-JP', { maximumFractionDigits: 1 });
+// グラフ1つを描く。o = { n 横の枠の数, xl 枠の名前, top/bot 上端と下端の値, ticks [{v, t}], band [上, 下], zero 0の線を濃く,
+// pts [{i 枠, v 値, s1/s2/s3 触ったときの3行, dash 前の点から破線}], lab 数字を出す点の番号, fmt 点の上の数字, aria 読み上げの文 }
+function drawChart(cv, o) {
+  const W = cv.clientWidth;
+  if (!W) return;
+  const fs = 13, H = CH_H, M = { t: 30, r: 12, b: 28, l: Math.ceil(Math.max(txtW('半荘', fs), ...o.ticks.map(k => txtW(k.t, fs)))) + 10 };
+  const w = W - M.l - M.r, h = H - M.t - M.b, P = o.pts;
+  const X = i => M.l + w * (i + 0.5) / o.n, Y = v => M.t + (v - o.top) / (o.bot - o.top) * h, f = v => v.toFixed(1);
+  let g = '';
+  if (o.band) g += '<rect class="band" x="' + f(M.l) + '" y="' + f(Y(o.band[0])) + '" width="' + f(w) + '" height="' + f(Y(o.band[1]) - Y(o.band[0])) + '"/>';
+  o.ticks.forEach(k => { const y = f(Y(k.v)); g += '<line class="' + (o.zero && k.v === 0 ? 'z' : 'gl') + '" x1="' + f(M.l) + '" x2="' + f(W - M.r) + '" y1="' + y + '" y2="' + y + '"/><text class="tk" x="' + f(M.l - 6) + '" y="' + y + '" dy=".35em" text-anchor="end">' + esc(k.t) + '</text>'; });
+  o.xl.forEach((t, i) => { g += '<text class="tk" x="' + f(X(i)) + '" y="' + (H - 8) + '" text-anchor="middle">' + esc(t) + '</text>'; });
+  g += '<text class="tk" x="' + f(M.l - 6) + '" y="' + (H - 8) + '" text-anchor="end">半荘</text>';
+  g += '<line class="xh" x1="0" x2="0" y1="' + f(M.t - 4) + '" y2="' + f(M.t + h) + '" style="display:none"/>';
+  const sol = P.filter(q => !q.dash), das = P.find(q => q.dash);
+  if (sol.length > 1) g += '<path class="ln" d="' + sol.map((q, k) => (k ? 'L' : 'M') + f(X(q.i)) + ' ' + f(Y(q.v))).join('') + '"/>';
+  if (das && sol.length) { const a = sol[sol.length - 1]; g += '<path class="ln dash" d="M' + f(X(a.i)) + ' ' + f(Y(a.v)) + 'L' + f(X(das.i)) + ' ' + f(Y(das.v)) + '"/>'; }
+  P.forEach(q => { g += '<circle class="mk" cx="' + f(X(q.i)) + '" cy="' + f(Y(q.v)) + '" r="5"/>'; });
+  // 点の上の数字。前の点より上がった（同じ）点は上、下がった点は下。はみ出す・重なるときは反対側
+  const boxes = [];
+  o.lab.forEach(k => {
+    const q = P[k], t = o.fmt(q), tw = txtW(t, 14), x0 = X(q.i), y0 = Y(q.v), pv = P[k - 1];
+    const place = up => {
+      const y = up ? y0 - 12 : y0 + 22;
+      if (up ? y - 13 < 0 : y > M.t + h + 2) return null;
+      const x = Math.max(M.l + tw / 2, Math.min(W - 1 - tw / 2, x0));
+      return { x, y, x1: x - tw / 2 - 2, x2: x + tw / 2 + 2, y1: y - 14, y2: y + 3 };
+    };
+    const hit = b => boxes.some(c => b.x1 < c.x2 && c.x1 < b.x2 && b.y1 < c.y2 && c.y1 < b.y2);
+    const up = !pv || y0 <= Y(pv.v) + 0.5;
+    let b = place(up);
+    if (!b || hit(b)) { const b2 = place(!up); if (b2 && (!b || !hit(b2))) b = b2; }
+    if (!b) return;
+    boxes.push(b);
+    g += '<text class="dl" x="' + f(b.x) + '" y="' + f(b.y) + '" text-anchor="middle">' + esc(t) + '</text>';
+  });
+  g += '<circle class="mk hv" r="7" style="display:none"/>';
+  cv.innerHTML = '<svg width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + ' ' + H + '" aria-hidden="true" focusable="false">' + g + '</svg><div class="tip" aria-hidden="true" hidden></div>';
+  cv.setAttribute('aria-label', o.aria);
+  cv._o = o; cv._g = { X, Y, W }; cv._w = W; cv._cur = null;
+}
+// 触った（矢印キーで選んだ）点の縦線と、3行の数字。k が null なら消す
+function chartAt(cv, k) {
+  const o = cv._o, svg = cv.querySelector('svg'), tip = cv.querySelector('.tip');
+  if (!o || !svg || !tip) return;
+  const xh = svg.querySelector('.xh'), hv = svg.querySelector('.hv'), q = k === null || k === undefined ? null : o.pts[k];
+  if (!q) { cv._cur = null; xh.style.display = 'none'; hv.style.display = 'none'; tip.hidden = true; return; }
+  const x = cv._g.X(q.i), y = cv._g.Y(q.v);
+  cv._cur = k;
+  xh.setAttribute('x1', x); xh.setAttribute('x2', x); xh.style.display = '';
+  hv.setAttribute('cx', x); hv.setAttribute('cy', y); hv.style.display = '';
+  tip.textContent = '';
+  const b = document.createElement('b');
+  b.textContent = q.s1;
+  tip.appendChild(b);
+  [q.s2, q.s3].filter(Boolean).forEach(t => { const s = document.createElement('span'); s.textContent = t; tip.appendChild(s); });
+  tip.hidden = false;
+  const tw = tip.offsetWidth, W = cv._g.W;
+  tip.style.left = Math.max(0, Math.min(W - tw, x < W / 2 ? x + 12 : x - 12 - tw)) + 'px';
+}
+function chartWire(cv) {
+  const near = e => {
+    const o = cv._o;
+    if (!o || !o.pts.length) return null;
+    const x = e.clientX - cv.getBoundingClientRect().left;
+    let b = 0;
+    o.pts.forEach((q, k) => { if (Math.abs(cv._g.X(q.i) - x) < Math.abs(cv._g.X(o.pts[b].i) - x)) b = k; });
+    return b;
+  };
+  cv.addEventListener('pointermove', e => chartAt(cv, near(e)));
+  cv.addEventListener('pointerdown', e => chartAt(cv, near(e)));
+  cv.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') chartAt(cv, null); });
+  cv.addEventListener('focus', () => { if (cv._cur === null && cv._o && cv._o.pts.length) chartAt(cv, cv._o.pts.length - 1); });
+  cv.addEventListener('blur', () => chartAt(cv, null));
+  cv.addEventListener('keydown', e => {
+    const n = cv._o ? cv._o.pts.length : 0;
+    if (!n) return;
+    const c = cv._cur === null ? n - 1 : cv._cur;
+    const k = e.key === 'ArrowLeft' ? Math.max(0, c - 1) : e.key === 'ArrowRight' ? Math.min(n - 1, c + 1) : e.key === 'Home' ? 0 : e.key === 'End' ? n - 1 : e.key === 'Escape' ? null : undefined;
+    if (k === undefined) return;
+    e.preventDefault();
+    chartAt(cv, k);
+  });
+}
+function renderCharts(p, ss) {
+  CH = { p, ss };
+  const box = $('charts'), gone = goneList(), N = prelimStats().filter(y => !gone.includes(y.p)).length, fr = finalOf(p);
+  const hasF = CFG.final.tables > 0 && FINALS.length > 0, K = hasF ? CFG.final.tables * MODE : 0;
+  const ex = s => s.done && s.rank ? 'この半荘 ' + s.rank + '着 ' + fpt(s.pts) : s.off || '';
+  const rp = ss.filter(s => s.pre && s.prk).map(s => ({ i: PRELIM.indexOf(s.k), v: s.prk, s1: s.prk + '位' + (s.ptie ? '（同点）' : ''), s2: '予選 ' + s.k + '半荘目の後', s3: ex(s) }));
+  if (hasF && fr && rp.length) rp.push({ i: PRELIM.length, v: fr.rank, s1: fr.rank + '位' + (fr.tie ? '（同点）' : ''), s2: '最終順位', s3: howOf(fr), dash: true });
+  const pp = ss.filter(s => s.pre && s.cum !== undefined).map(s => ({ i: PRELIM.indexOf(s.k), v: s.cum, s1: fpt(s.cum), s2: '予選 ' + s.k + '半荘目までの合計', s3: ex(s) }));
+  $('rkfig').hidden = !rp.length; $('ptfig').hidden = !pp.length; box.hidden = !rp.length && !pp.length;
+  if (box.hidden) return;
+  // 数字を出す点＝いちばん良い所（最初のもの。最終順位は除く）と最後
+  const pick = (P, better) => { const pre = P.filter(q => !q.dash); let b = 0; pre.forEach((q, k) => { if (better(q.v, pre[b].v)) b = k; }); const l = P.length - 1; return b === l ? [l] : [b, l]; };
+  if (rp.length) {
+    const nmax = Math.max(N, ...rp.map(q => q.v)), band = K > 0 && K < nmax ? [0.5, K + 0.5] : null;
+    $('rknote').innerHTML = band ? '<svg class="sw" width="14" height="10" aria-hidden="true" focusable="false"><rect class="band" width="14" height="10" rx="2"/></svg>決勝卓（1〜' + K + '位）' : '';
+    drawChart($('rkcv'), {
+      n: PRELIM.length + (hasF ? 1 : 0), xl: PRELIM.concat(hasF ? ['最終'] : []), top: 0.5, bot: nmax + 0.5,
+      ticks: rankTicks(nmax, K).map(v => ({ v, t: v + '位' })), band, pts: rp, lab: pick(rp, (a, b) => a < b), fmt: q => q.v + '位',
+      aria: '順位の推移。' + rp.map(q => (q.dash ? '最終順位' : '予選' + PRELIM[q.i] + '半荘目の後') + ' ' + q.v + '位').join('、')
+    });
+  }
+  if (pp.length) {
+    const tk = ptTicks(Math.min(...pp.map(q => q.v)), Math.max(...pp.map(q => q.v)));
+    drawChart($('ptcv'), {
+      n: PRELIM.length, xl: PRELIM.slice(), top: tk[tk.length - 1], bot: tk[0],
+      ticks: tk.map(v => ({ v, t: ptTick(v) })), zero: true, pts: pp, lab: pick(pp, (a, b) => a > b), fmt: q => fpt(q.v),
+      aria: '累計ポイントの推移（予選の合計）。' + pp.map(q => PRELIM[q.i] + '半荘目まで ' + fpt(q.v)).join('、')
+    });
+  }
+}
 function renderWho() {
   const p = WHO, rs = rounds();
   ['flowh', 'flow', 'flownote'].forEach(id => { $(id).hidden = !p || !rs.length; });
+  if (!p || !rs.length) $('charts').hidden = true;
   if (!p) { $('sum').innerHTML = '<p class="small">名前を選ぶと、その人の半荘ごとの結果が、時間の順に出ます。</p>'; return; }
   if (!rs.length) { $('sum').innerHTML = '<p class="small">' + (DATA_ST === 'wait' ? '組み合わせを読み込んでいます…' : DATA_ST === 'ng' ? '組み合わせを読めませんでした（通信）。下の「最新を読み直す」を押してください。' : '組み合わせはまだ決まっていません。') + '</p>'; return; }
   const ss = steps(p);
   renderSum(p, ss);
+  renderCharts(p, ss);
   renderFlow(p, ss);
 }
 function render() {
@@ -629,7 +799,7 @@ function render() {
   list.forEach(p => sel.appendChild(new Option(dnf(p), p)));
   if (!list.includes(WHO)) WHO = '';
   sel.value = WHO;
-  if (mitei()) { $('sum').innerHTML = '<p class="small">人数が決まってから出ます。</p>'; ['flowh', 'flow', 'flownote'].forEach(id => { $(id).hidden = true; }); }
+  if (mitei()) { $('sum').innerHTML = '<p class="small">人数が決まってから出ます。</p>'; ['flowh', 'flow', 'flownote', 'charts'].forEach(id => { $(id).hidden = true; }); }
   else renderWho();
   const up = DATA && DATA.updated ? String(DATA.updated) : '';
   $('updated').textContent = [READ_AT ? '読んだ時刻 ' + READ_AT : '', up ? '点数の最終更新 ' + (up.slice(0, 10) === c.date ? up.slice(11, 16) : up.slice(5, 16)) : ''].filter(Boolean).join('・');
@@ -638,6 +808,14 @@ $('who').addEventListener('change', () => {
   WHO = $('who').value;
   history.replaceState(null, '', location.pathname + location.search + (WHO ? '#' + WHO : ''));
   renderWho();
+});
+// グラフ: 触る・矢印キー。ほかの所を触ったら消す。画面の幅が変わったら描き直す（高さだけの変化＝スマホの住所欄の出入りでは描き直さない）
+['rkcv', 'ptcv'].forEach(id => chartWire($(id)));
+document.addEventListener('pointerdown', e => { ['rkcv', 'ptcv'].forEach(id => { const cv = $(id); if (!cv.contains(e.target)) chartAt(cv, null); }); });
+let RZ = 0;
+window.addEventListener('resize', () => {
+  clearTimeout(RZ);
+  RZ = setTimeout(() => { if (CH && !$('charts').hidden && ['rkcv', 'ptcv'].some(id => $(id).clientWidth && $(id).clientWidth !== $(id)._w)) renderCharts(CH.p, CH.ss); }, 150);
 });
 
 const bust = u => u + (u.includes('?') ? '&' : '?') + 't=' + Date.now();
