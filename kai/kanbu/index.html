@@ -237,12 +237,17 @@ function setup(msg) { $('setup').textContent = msg; $('setup').hidden = !msg; }
 
 // ---- 時間割（taikai.json の schedule＝[["10:45","集合・受付"], …]）。開催日の当日は、いまの行に色をつける。運営用ページで時刻をずらしたら、ずらした後の時刻で出す ----
 const schedRows = () => Array.isArray(CFG.schedule) ? CFG.schedule.filter(r => Array.isArray(r) && T_RE.test(String(r[0])) && typeof r[1] === 'string') : [];
+// 時間割の行の終わりの時刻（3つ目。書いていない行は ''）と、「始まり〜終わり」の形。ずらしで終わりが始まり以前になったら、始まりだけ出す（トップと同じ）
+const endOf = r => T_RE.test(String(r[2] || '')) ? String(r[2]) : '';
+const span = (a, b) => b && mins(b) > mins(a) ? a + '〜' + b : a;
 function renderSched() {
   const t = $('sched'); t.innerHTML = '';
   const s = schedRows();
   if (!s.length) { $('schedsum').textContent = '時間割は、まだ大会設定にありません'; $('schednote').textContent = ''; return; }
   // ずらした後の時刻（ずらしの無い行は書いたまま）。ずらした行は、元の時刻も小さく出す
-  const st = s.map(r => shiftedT(r[0])), moved = st.some((v, i) => v !== s[i][0]);
+  // 3つ目に終わりの時刻を書いた行は「始まり〜終わり」で出し、終わりにも同じずらしを足す（2026-12-19 主催。トップの endOf・span と同じ）
+  const st = s.map(r => shiftedT(r[0])), et = s.map(r => endOf(r) ? shiftedT(endOf(r)) : '');
+  const chg = s.map((r, i) => st[i] !== r[0] || et[i] !== endOf(r)), moved = chg.some(Boolean);
   const isToday = CFG.date === today();
   let cur = -1;
   if (isToday) { const d = new Date(), now = d.getHours() * 60 + d.getMinutes(); st.forEach((v, i) => { if (mins(v) <= now) cur = i; }); }
@@ -253,8 +258,8 @@ function renderSched() {
   s.forEach((r, i) => {
     const tr = document.createElement('tr'); if (i === cur) tr.className = 'now';
     const t1 = document.createElement('td'), t2 = document.createElement('td');
-    t1.textContent = st[i];
-    if (st[i] !== r[0]) { const o = document.createElement('div'); o.className = 'small'; o.textContent = '元 ' + r[0]; t1.appendChild(o); }
+    t1.textContent = span(st[i], et[i]);
+    if (chg[i]) { const o = document.createElement('div'); o.className = 'small'; o.textContent = '元 ' + span(r[0], endOf(r)); t1.appendChild(o); }
     t2.textContent = r[1] + (i === cur ? '（いま）' : '');
     tr.append(t1, t2);
     tb.appendChild(tr);
