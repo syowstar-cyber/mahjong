@@ -863,7 +863,9 @@ function render() {
   sel.value = WHO;
   if (mitei()) { $('sum').innerHTML = '<p class="small">人数が決まってから出ます。</p>'; ['flowh', 'flow', 'flownote', 'charts'].forEach(id => { $(id).hidden = true; }); }
   else renderWho();
-  const up = DATA && DATA.updated ? String(DATA.updated) : '';
+  // 点数の最終更新は、点数が1卓でも入ってから出す（トップ・点数入力と同じ。前は名簿を送った時刻が出た）
+  const scored = !!DATA && Object.values(DATA.rounds || {}).some(r => r && Object.keys(r).length);
+  const up = scored && DATA.updated ? String(DATA.updated) : '';
   $('updated').textContent = [READ_AT ? '読んだ時刻 ' + READ_AT : '', up ? '点数の最終更新 ' + (up.slice(0, 10) === c.date ? up.slice(11, 16) : up.slice(5, 16)) : ''].filter(Boolean).join('・');
 }
 $('who').addEventListener('change', () => {
