@@ -114,6 +114,18 @@ details.others{margin-top:10px}
 details.others>summary{cursor:pointer;font-weight:700;padding:10px 0;min-height:44px}
 .top{position:fixed;right:12px;bottom:12px;background:var(--accent);color:var(--accent-fg);border-radius:50%;width:48px;height:48px;font-size:1.3rem;font-weight:bold;display:none;align-items:center;justify-content:center;text-decoration:none;box-shadow:0 2px 8px rgba(0,0,0,.3)}.top.on{display:flex}
 </style>
+<script>
+// 会のデザイン（taikai.json の theme＝theme/<名前>.css）。前に開いた端末は、覚えた名前（halukai:shell:<会>）で、最初からその見た目で出す。
+// 初めての端末は、設定を読んだときに applyTheme が当てる。トップ・点数入力・個人成績・オーラスで同じ
+(function () {
+  try {
+    var g = new URLSearchParams(location.search).get('g') || 'halu', t = JSON.parse(localStorage.getItem('halukai:shell:' + g)).theme || '';
+    if (!/^[a-z0-9-]{1,20}$/.test(t)) return;
+    document.documentElement.setAttribute('data-theme', t);
+    document.write('<link rel="stylesheet" id="theme" href="../theme/' + t + '.css">');
+  } catch (e) {}
+})();
+</script>
 <script src="../fresh.js" defer></script>
 </head>
 <body>
@@ -131,12 +143,12 @@ details.others>summary{cursor:pointer;font-weight:700;padding:10px 0;min-height:
   <div class="card" id="pickc">
     <div class="pick">
       <label for="qround">半荘</label><select id="qround"></select>
-      <label for="qtable" class="tsel">卓</label><select id="qtable" class="tsel"></select>
+      <label for="qtable" class="tsel" id="qtablel">卓</label><select id="qtable" class="tsel"></select>
     </div>
     <p class="small" id="pickmsg" aria-live="polite"></p>
     <div id="oyabox" hidden><p class="oyaq">親はだれ？（タップ）</p><div class="oyas" id="oyas"></div></div>
   </div>
-  <div class="seg" role="group" aria-label="何を計算するか">
+  <div class="seg" id="seg" role="group" aria-label="何を計算するか">
     <button type="button" data-m="han" aria-pressed="true">この半荘のトップ<small>予選・決勝1半荘目・順位決定戦</small></button>
     <button type="button" data-m="fin" aria-pressed="false">決勝の優勝<small>決勝2半荘目（2半荘の合計）</small></button>
   </div>
@@ -325,9 +337,27 @@ const recsOf = r => (DATA.rounds && DATA.rounds[r]) || {};
 const recOf = (r, t) => recsOf(r)[String(t)] || null;
 const pnum = p => Number(String(p).slice(1));
 const dn = p => (p && ROSTER[p]) || p || '';
-const roundLabel = r => isFinal(r) ? (FINALS.length > 1 ? '決勝 ' + r.slice(1) + '半荘目' : '決勝') + (String(r) === 'F1' && junni() ? '・順位決定戦' : '') : '予選 ' + r + '半荘目';
+const roundLabel = r => isFinal(r) ? (FINALS.length > 1 ? '決勝 ' + r.slice(1) + '半荘目' : '決勝') + (String(r) === 'F1' && junni() ? '・順位決定戦' : '') : (FINALS.length ? '予選 ' : '') + r + '半荘目';
+// 半荘の数を決めない会（taikai.json の jiyu が true。2026-12-23）。点数入力ページの applyJiyu・nextRound と同じ（どちらかを直したら、もう片方も直す）
+const jiyu = () => !!(CFG && CFG.jiyu === true);
+const hasRec = r => Object.keys(recsOf(r)).length > 0;
+function applyJiyu() {
+  if (!jiyu()) return;
+  const all = Array.from({ length: CFG.prelim }, (_, i) => String(i + 1)), last = all.reduce((a, r, i) => hasRec(r) ? i + 1 : a, 0);
+  PRELIM = all.slice(0, last + 1);
+  const p = Array.from({ length: CFG.players }, (_, i) => 'P' + (i + 1)), no = (CFG.tables || [])[0] || 1;
+  KUMI = { kai: CFG.kai, rounds: Object.fromEntries(PRELIM.map(r => [r, { tables: [{ no, p }], rest: [] }])) };
+}
+function nextRound() {
+  const open = r => !hasRec(r) && !isLocked(r), z = PRELIM[PRELIM.length - 1];
+  return open(z) ? z : PRELIM.find(open) || '';
+}
+// 1卓だけの会（決勝なしで、人数が1卓分）。卓を選ばず、「対戦表」とも呼ばない（送られた点数だけを読むため）
+const solo = () => !!CFG && !FINALS.length && Math.floor(CFG.players / MODE) === 1;
+const listName = () => solo() ? '点数' : '対戦表';
 // 自分の名前（トップで選んで、この端末に覚えた名前。点数入力ページと同じキー）
-function myName() { try { return localStorage.getItem('halukai:me:' + G) || ''; } catch (e) { return ''; } }
+// 数を決めない会は、トップで名前を選ばない（前の会で選んだ名前が端末に残っていても使わない）
+function myName() { if (jiyu()) return ''; try { return localStorage.getItem('halukai:me:' + G) || ''; } catch (e) { return ''; } }
 const SHA_K = new Uint32Array([0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2]);
 function sha256hex(str) {
   const bytes = new TextEncoder().encode(str), len = bytes.length, nblk = (len + 72) >> 6;
@@ -455,7 +485,8 @@ function tablesOf(r) {
 const roundDone = r => { const n = tablesOf(r).length; return n > 0 && Object.keys(recsOf(r)).length >= n; };
 const prelimDone = () => PRELIM.length > 0 && PRELIM.every(r => roundDone(r) || isLocked(r));
 // 選べる半荘: 組み合わせが出た予選と、予選がそろった後の決勝（決勝の顔ぶれは予選の順位で決まるため）
-const roundsAvail = () => PRELIM.filter(r => tablesOf(r).length).concat(FINALS.length && prelimDone() ? FINALS : []);
+// 数を決めない会は、いま打っている半荘（次に点数を入れる半荘）だけ
+const roundsAvail = () => jiyu() ? [nextRound()].filter(Boolean) : PRELIM.filter(r => tablesOf(r).length).concat(FINALS.length && prelimDone() ? FINALS : []);
 const tableOf = (r, t) => tablesOf(r).find(x => String(x.no) === String(t) && x.p.length === MODE) || null;
 // 開いたときに出す卓。自分の名前があれば、点数を送った最後の自分の卓の次の卓。なければ、点数がまだ来ていない最初の卓
 function autoPick() {
@@ -710,14 +741,14 @@ function render() {
     // 予選の時間切れの局は「規定時間が来た局で終わり、その局は最後まで打ちます」（rule4.html 2章「時間制限」）。トップの判定は点棒だけなので、計算は南4局と同じ
     if (oya) h += '<p class="onote">' + (fin ? '親は、アガってこの半荘のトップ（同点も）なら終われます。総合1位でも、この半荘のトップでなければ続きます。'
       : jun ? '親は、南4局なら、アガってトップでアガリやめできます（同点なら予選の順位で決めます）。トップでなければ続きます。'
-      : '親は、南4局なら、アガってトップ（同点も）でアガリやめできます。トップでなければ続きます。予選の時間切れの局は、ルールのとおり、その局で終わります。') + '</p>';
+      : '親は、南4局なら、アガってトップ（同点も）でアガリやめできます。トップでなければ続きます。' + (FINALS.length ? '予選の時間切れの局は、ルールのとおり、その局で終わります。' : '')) + '</p>';
     return { u, h: h + '</div>' };
   });
   // 自分（トップで選んだ名前）が卓にいれば、自分の条件を一番上に出し、ほかの人はたたむ
   const mi = tb && me ? cards.findIndex(c => T.p[c.u] === me) : -1;
   let html = mi < 0 ? cards.map(c => c.h).join('')
     : cards[mi].h + '<details class="others"><summary>ほかの' + (MODE - 1) + '人の条件</summary>' + cards.filter((_, i) => i !== mi).map(c => c.h).join('') + '</details>';
-  if (anyTie) html += '<p class="small">※ 同点トップ: ' + (tb ? '順位点を分けます。' : '予選と決勝1半荘目は、順位点を分けます。順位決定戦は、予選の順位が上の人が上です（予選の順位が下の人は、単独トップが要ります）。') + '</p>';
+  if (anyTie) html += '<p class="small">※ 同点トップ: ' + (tb || !FINALS.length ? '順位点を分けます。' : '予選と決勝1半荘目は、順位点を分けます。順位決定戦は、予選の順位が上の人が上です（予選の順位が下の人は、単独トップが要ります）。') + '</p>';
   out.innerHTML = html;
 }
 // 同点トップの添え書きに出す手の基本点（この半荘のトップのときだけ。出さないなら null）。単独のトップに要る手より小さく、ちょうど同点になる一番小さい手。
@@ -732,8 +763,8 @@ function notesText() {
   return '点は早見表の点（本場を足す前）です。本場（ロン' + fmt(hb.ron) + '点・ツモ1人' + fmt(hb.tsumo) + '点）と供託は、計算に入れてあります。'
     + 'リーチをかけてアガると、出したリーチ棒は戻るので、要る点は同じです（リーチで1翻増えます）。'
     + '入れていないもの: 流局（ノーテン罰符）・ほかの人どうしのアガリ・ダブロン・これから出るリーチ棒。'
-    + '決勝の総合が同点なら、予選の順位が上の人が上です（予選の順位が分からない人との同点は、届かない側で数えます）。'
-    + (SRC === 'tbl' ? '卓を選んだときは、名前・予選の順位・決勝1半荘目のポイントを、送られた点数から出します。席は分からないので、同点で割り切れない0.1ptは、届かない側で数えます。' : '')
+    + (FINALS.length ? '決勝の総合が同点なら、予選の順位が上の人が上です（予選の順位が分からない人との同点は、届かない側で数えます）。' : '')
+    + (SRC === 'tbl' && FINALS.length ? '卓を選んだときは、名前・予選の順位・決勝1半荘目のポイントを、送られた点数から出します。席は分からないので、同点で割り切れない0.1ptは、届かない側で数えます。' : '')
     + o + 'で親が連荘したら、点棒と本場を入れ直せば使えます。';
 }
 
@@ -742,9 +773,9 @@ function notesText() {
 function fillPick() {
   const qr = $('qround'), rs = roundsAvail();
   qr.innerHTML = '';
-  if (SRC === 'tbl' && !rs.includes(TSEL.r)) qr.appendChild(new Option(DATA_BUSY ? '対戦表を読み込み中…' : '半荘を選んでください', ''));
+  if (SRC === 'tbl' && !rs.includes(TSEL.r)) qr.appendChild(new Option(DATA_BUSY ? listName() + 'を読み込み中…' : '半荘を選んでください', ''));
   rs.forEach(r => qr.appendChild(new Option(roundLabel(r) + (roundDone(r) ? '（送信済み）' : ''), r)));
-  qr.appendChild(new Option('手で入れる（卓を選ばない）', 'hand'));
+  qr.appendChild(new Option(solo() ? '手で入れる' : '手で入れる（卓を選ばない）', 'hand'));
   qr.value = SRC === 'tbl' ? (rs.includes(TSEL.r) ? TSEL.r : '') : 'hand';
   fillTables();
 }
@@ -768,8 +799,8 @@ function applySrc() {
   $('oyabox').hidden = !T;
   fillOyas();
   setMode(MODEV);
-  $('how').textContent = o + 'と、予選の時間切れで最後になった局で使えます。'
-    + (tb ? '名前は対戦表から出しています。00は打ちません（25,300点 → 253）。' + (MODE - 1) + '人入れると、残りの1人は合計から出します。'
+  $('how').textContent = o + (FINALS.length ? 'と、予選の時間切れで最後になった局' : '') + 'で使えます。'
+    + (tb ? (solo() ? '' : '名前は対戦表から出しています。') + '00は打ちません（25,300点 → 253）。' + (MODE - 1) + '人入れると、残りの1人は合計から出します。'
       : 'いまの風の順に入れます（親が東家）。00は打ちません（25,300点 → 253）。名前は空でもかまいません。')
     + 'マイナスは「−」ボタンで付けます。入れた中身は、この端末にだけ残ります。';
   $('notes').textContent = notesText();
@@ -826,10 +857,21 @@ function bind() {
     HONBAV = 0; KYOTAKUV = 0; render(); save();
   });
 }
+// 会の色・デザイン（taikai.json の color・theme）。ほかのページと同じ考え方
 function applyTheme(c) {
+  const root = document.documentElement, m = document.querySelector('meta[name="theme-color"]'), th = /^[a-z0-9-]{1,20}$/.test(c.theme || '') ? c.theme : '';
   if (/^#[0-9a-fA-F]{6}$/.test(c.color || '')) {
-    document.documentElement.style.setProperty('--accent', c.color);
-    const m = document.querySelector('meta[name="theme-color"]'); if (m) m.setAttribute('content', c.color);
+    root.style.setProperty('--accent', c.color);
+    if (m) m.setAttribute('content', c.color);
+  }
+  // 会のデザイン。色も theme/<名前>.css の中で決める（読めなければ、上の会の色のまま、いつもの見た目で動く）。帯の色は、読めたら（--theme が目印）地の色に合わせる
+  if (!th) { root.removeAttribute('data-theme'); }
+  else {
+    const href = '../theme/' + th + '.css', bar = () => { const s = getComputedStyle(root); if (m && s.getPropertyValue('--theme').trim() === th) m.setAttribute('content', s.getPropertyValue('--bg').trim()); };
+    let l = document.getElementById('theme');
+    if (!l) { l = document.createElement('link'); l.id = 'theme'; l.rel = 'stylesheet'; document.head.appendChild(l); }
+    if (l.getAttribute('href') !== href) l.setAttribute('href', href);
+    root.setAttribute('data-theme', th); l.onload = bar; bar();
   }
 }
 // 切り替えボタン（ルール・早見表は会のフォルダの .html。対戦表はくじの会だけ。結果を見た端末は「対戦結果」。ほかのページと同じ考え方）
@@ -865,7 +907,7 @@ async function loadData(again) {
   if (DATA_BUSY) return;
   const msg = $('pickmsg'), c = CFG;
   if (!API || !Number.isInteger(c.players) || !(Number(c.prelim) > 0)) { msg.textContent = '対戦表がない会なので、手で入れてください。'; $('reload').hidden = true; if (!again) { SRC = 'hand'; fillPick(); applySrc(); restore(SAVED); render(); } return; }
-  DATA_BUSY = true; msg.textContent = '対戦表を読み込んでいます…';
+  DATA_BUSY = true; msg.textContent = listName() + 'を読み込んでいます…';
   if (!again) fillPick();
   try {
     const kp = getJson('../' + CONF + 'kumiawase.json').catch(() => null);
@@ -885,14 +927,16 @@ async function loadData(again) {
     AGERANK = (DATA.agerank && typeof DATA.agerank === 'object') ? DATA.agerank : {};
     GLOCK = Array.isArray(d.locked) ? d.locked.map(String) : [];
     applyKuji();
+    applyJiyu();
     FM = FINALS.length ? finalMembers() : null;
-    msg.textContent = roundsAvail().length ? '' : '組み合わせがまだ出ていません。出るまでは、手で入れてください。';
+    msg.textContent = roundsAvail().length ? '' : jiyu() ? (PRELIM.some(r => !hasRec(r)) ? 'この会の点数は確定しています。' : '上限の' + c.prelim + '半荘まで入っています。') + '使うときは、手で入れてください。' : '組み合わせがまだ出ていません。出るまでは、手で入れてください。';
   } catch (e) {
-    msg.textContent = '対戦表を読めませんでした（通信）。手で入れるか、少し待ってから「対戦表を読み直す」を押してください。';
+    msg.textContent = listName() + 'を読めませんでした（通信）。手で入れるか、少し待ってから「' + listName() + 'を読み直す」を押してください。';
   }
   DATA_BUSY = false;
   // 卓を決める: 読み直しで、選んでいる卓がまだあれば、そのまま（入力を消さない）。開いたときは、覚えた卓（点数がまだ来ていない卓だけ）か、自分の卓
-  if (again && SRC === 'tbl' && tableOf(TSEL.r, TSEL.t)) { fillPick(); fillOyas(); render(); return; }
+  // 数を決めない会は、選んでいた半荘の点数がもう入っていたら、次の半荘へ進む（前の半荘の点棒・本場・供託は使わない）
+  if (again && SRC === 'tbl' && tableOf(TSEL.r, TSEL.t) && (!jiyu() || roundsAvail().includes(TSEL.r))) { fillPick(); fillOyas(); render(); return; }
   if (again && SRC === 'hand') { fillPick(); return; }
   const s = SAVED;
   let pick = null;
@@ -901,6 +945,7 @@ async function loadData(again) {
     else pick = autoPick();
   }
   if (pick) { SRC = 'tbl'; TSEL = { r: pick.r, t: pick.t }; } else SRC = 'hand';
+  if (jiyu() && pick && !pick.keep) { HONBAV = 0; KYOTAKUV = 0; }
   OYA = null;
   fillPick(); applySrc();
   if (SRC === 'tbl' && pick.keep) { restoreTbl(s); fillOyas(); }
@@ -919,13 +964,19 @@ async function load() {
   PRELIM = Array.from({ length: Number(c.prelim) || 0 }, (_, i) => String(i + 1));
   FINALS = c.final && c.final.tables > 0 ? Array.from({ length: Number(c.final.hanchan) || 0 }, (_, i) => 'F' + (i + 1)) : [];
   LOCKED = (c.locked || []).map(String);
+  applyJiyu();
+  // 決勝のない会は、「決勝の優勝」の計算を出さない。1卓だけの会は、卓の欄も出さない
+  $('seg').hidden = !FINALS.length;
+  $('qtable').hidden = $('qtablel').hidden = solo();
+  if (solo()) $('inh').textContent = '1. 親と、いまの点棒（最後の局）';
+  $('reload').textContent = listName() + 'を読み直す';
   applyTheme(c); pageLinks(c);
   document.title = 'オーラス条件ナビ' + (c.title ? '（' + c.title + '）' : '');
   $('sub').textContent = (c.title ? c.title + '・' : '') + '最後の局、何をアガればトップ？';
   SAVED = readSaved();
   const s = SAVED;
   if (s) {
-    MODEV = s.m === 'fin' ? 'fin' : 'han';
+    MODEV = s.m === 'fin' && FINALS.length ? 'fin' : 'han';
     HONBAV = Number.isInteger(s.honba) && s.honba >= 0 && s.honba <= 20 ? s.honba : 0;
     KYOTAKUV = Number.isInteger(s.kyotaku) && s.kyotaku >= 0 && s.kyotaku <= 20 ? s.kyotaku : 0;
   }

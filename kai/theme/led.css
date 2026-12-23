@@ -1,0 +1,97 @@
+/* 近未来のデザイン「光る数字」（2026-12-24 早川麻雀研究会。主催が3つの案から選んだ）。taikai.json の "theme": "led" の会で、各ページが読む。
+   黒い地に、卓の点数表示と同じ形（7つの棒）の光る数字。この形の字は、点数とポイントだけに使う（順位・本場のような1けたの数や文の中では、「1」が棒に見えて読みにくい）。ページの <style> は変えず、html[data-theme=led] の上書きだけで作る。
+   色はここで決める（会の色 color は使わない。ページが入れる会の色に勝つよう、--accent だけ !important を付ける）。光の色を変えるときは、--accent と --glow（同じ色の 赤,緑,青）をあわせて直す。
+   --theme は、このファイルを読めたかをページが確かめる目印（名前と同じにする）。--bg はホーム画面のアプリの地の色にも使う（tools/make_pwa.py） */
+/* seg7: 下の1行は tools/make_seg7.py が書く（手で直さない） */
+@font-face{font-family:seg7;font-weight:100 900;src:url(data:font/ttf;base64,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) format('truetype');unicode-range:U+0020,U+002B-002E,U+0030-003A,U+2212}
+
+/* ---- 色と地 ---- */
+html[data-theme=led]{--theme:led;--bg:#06080a;--fg:#e8edf1;--muted:#a2b0ba;--line:#24303a;--field:#465763;--accent:#2ee6a0!important;--accent-fg:#02120b;--card:#0c1116;--card2:#111820;--soft:#0d1f19;--focus:#8bbcff;--ok:#6fe3ab;--ng:#ff5d6c;--halu:#8bbcff;--halu-bg:#0c1622;--san:#6fe3ab;--san-bg:#0b1a15;--glow:46,230,160;--glow-ng:255,93,108;--seg:seg7,-apple-system,"Hiragino Sans","Noto Sans JP","Yu Gothic UI",sans-serif;color-scheme:dark}
+/* 点の模様は html に敷く（body だと、短いページで途中で切れる） */
+html[data-theme=led]{background:var(--bg) radial-gradient(circle at 1px 1px,rgba(255,255,255,.055) 1px,transparent 1.3px) 0 0/16px 16px}
+html[data-theme=led] body{background:none}
+
+/* ---- 見出し・箱・ボタン（全ページ） ---- */
+html[data-theme=led] header{border-bottom:1px solid var(--line);position:relative}
+html[data-theme=led] header::after{content:"";position:absolute;left:0;bottom:-1px;width:88px;height:2px;background:var(--accent);box-shadow:0 0 12px rgba(var(--glow),.9)}
+html[data-theme=led] header h1{letter-spacing:.03em}
+html[data-theme=led] h2{background:var(--bg);box-shadow:none;color:var(--fg);padding:6px 0 8px;border-radius:0;border-bottom:1px solid var(--line);font-size:1.12rem;letter-spacing:.04em}
+/* display を決めると hidden（ページが隠した見出し）に勝ってしまうので、隠していないものだけに当てる */
+html[data-theme=led] h2:not([hidden]){display:flex;align-items:center;gap:10px}
+html[data-theme=led] h2::before{content:"";flex:none;width:7px;height:20px;background:var(--accent);box-shadow:0 0 12px rgba(var(--glow),.85)}
+html[data-theme=led] .card,html[data-theme=led] details,html[data-theme=led] .tw{border-radius:6px}
+html[data-theme=led] .card{border-color:var(--line);background:linear-gradient(180deg,#10161c,#0a0e12)}
+html[data-theme=led] .pnav a{border:1px solid var(--line);border-radius:6px;color:var(--fg);background:var(--card)}
+html[data-theme=led] .pnav a[aria-current=page]{background:rgba(var(--glow),.1);border-color:var(--accent);color:var(--accent);box-shadow:inset 0 0 14px rgba(var(--glow),.22),0 0 10px rgba(var(--glow),.18)}
+html[data-theme=led] select,html[data-theme=led] input{background:#030506;color:var(--fg);border:1px solid var(--field);border-radius:6px}
+html[data-theme=led] th{background:#141c24;color:var(--muted)}
+html[data-theme=led] .primary{border-radius:8px;box-shadow:0 0 20px rgba(var(--glow),.3)}
+html[data-theme=led] .ghost,html[data-theme=led] .info a.map{border-radius:6px;background:var(--card2);border-color:var(--line);color:var(--fg)}
+html[data-theme=led] .top{background:var(--card2);color:var(--accent);border:1px solid var(--accent);box-shadow:0 0 12px rgba(var(--glow),.35)}
+
+/* ---- トップ ---- */
+html[data-theme=led] .livego{background:rgba(var(--glow),.09);color:var(--accent);border:1px solid var(--accent);border-radius:8px;box-shadow:inset 0 0 26px rgba(var(--glow),.2),0 0 16px rgba(var(--glow),.2);padding:14px 16px}
+html[data-theme=led] .livego .sub{color:var(--fg)}
+html[data-theme=led] .livego .big{text-shadow:0 0 14px rgba(var(--glow),.55)}
+html[data-theme=led] table.pre th.nm,html[data-theme=led] #tbl th.nm{background:#141c24}
+html[data-theme=led] table.pre td.sum,html[data-theme=led] #qsum,html[data-theme=led] #tbl tbody td:nth-child(3){font-family:var(--seg);font-size:1.3rem;line-height:1.3;color:var(--accent);text-shadow:0 0 10px rgba(var(--glow),.5)}
+html[data-theme=led] table.pre td.gm span,html[data-theme=led] #tbl tbody td:nth-child(n+3):not(.neg),html[data-theme=led] .seat .pt{color:var(--accent);font-variant-numeric:tabular-nums}
+html[data-theme=led] table.pre td.gm b{color:var(--fg);font-weight:600;font-size:.9rem}
+html[data-theme=led] table.pre td.gm span{font-size:.9rem}
+html[data-theme=led] table.pre td.gm b.c1{color:#ffd35c}
+html[data-theme=led] table.pre td.neg,html[data-theme=led] table.pre td.gm span.neg,html[data-theme=led] #tbl tbody td.neg,html[data-theme=led] .seat .pt.neg,html[data-theme=led] .seat .pt .neg{color:var(--ng);text-shadow:0 0 9px rgba(var(--glow-ng),.5)}
+/* 結果（会の後） */
+html[data-theme=led] .result{border:1px solid var(--accent);background:linear-gradient(180deg,#0e1f19,#0a0e12);box-shadow:inset 0 0 26px rgba(var(--glow),.14),0 0 16px rgba(var(--glow),.2)}
+html[data-theme=led] .result .win{text-shadow:0 0 16px rgba(var(--glow),.55)}
+html[data-theme=led] table.rk td.v{font-family:var(--seg);font-size:1.3rem;line-height:1.3;color:var(--accent);text-shadow:0 0 10px rgba(var(--glow),.5)}
+html[data-theme=led] table.rk td.v.neg{color:var(--ng);text-shadow:0 0 9px rgba(var(--glow-ng),.5)}
+
+/* ---- 点数入力 ---- */
+html[data-theme=led] .qdone{background:rgba(var(--glow),.08);border-color:rgba(var(--glow),.4);color:var(--ok);border-radius:6px}
+html[data-theme=led] .qdone.next{background:var(--card2);border-color:var(--line);color:var(--fg)}
+html[data-theme=led] .status span.done{background:rgba(var(--glow),.08);border-color:rgba(var(--glow),.4);color:var(--ok)}
+html[data-theme=led] .seat .pt{font-size:1rem}
+html[data-theme=led] .seat input{font-family:var(--seg);font-size:1.72rem;line-height:1.25;padding:5px 10px;color:var(--accent);text-shadow:0 0 12px rgba(var(--glow),.6);border-color:var(--line)}
+html[data-theme=led] .seat input:focus{border-color:var(--accent)}
+html[data-theme=led] .seat input::placeholder{font-family:-apple-system,"Hiragino Sans","Noto Sans JP","Yu Gothic UI",sans-serif;font-size:1rem;color:#7d8d98;text-shadow:none}
+html[data-theme=led] .seat input.auto{background:#071410;color:#ffd35c;text-shadow:0 0 12px rgba(255,211,92,.55)}
+/* 「−」を押した（マイナスの）点数は赤 */
+html[data-theme=led] .seat :is(.in,.numl):has(.sign[aria-pressed=true]) input{color:var(--ng);text-shadow:0 0 12px rgba(var(--glow-ng),.6)}
+/* 合計から自動で入った点数は黄色（オーラスは、欄の見本の字 placeholder に出る） */
+html[data-theme=led] .seat input.auto::placeholder{font-family:var(--seg);font-size:1.72rem;color:#ffd35c;opacity:1;text-shadow:0 0 12px rgba(255,211,92,.55)}
+html[data-theme=led] .seat .in{position:relative}
+html[data-theme=led] .seat .in span{font-family:var(--seg);color:#6f8791;font-size:1.3rem;margin-left:4px}
+html[data-theme=led] .sign{background:var(--card2);border:1px solid var(--line);color:var(--fg)}
+html[data-theme=led] .sign.on,html[data-theme=led] .sign[aria-pressed=true]{background:rgba(var(--glow-ng),.16);border-color:var(--ng);color:var(--ng)}
+
+/* ---- 点数入力の「写真で入れる」 ---- */
+html[data-theme=led] #shashin{border-radius:8px;border-color:var(--line);background:#0a1014}
+html[data-theme=led] #shashin .sg>div{border-radius:6px;background:#030506}
+html[data-theme=led] #shashin .sg b{font-family:var(--seg);color:var(--accent);text-shadow:0 0 12px rgba(var(--glow),.6)}
+html[data-theme=led] #shashin .sg .now{border:2px solid var(--accent);padding:5px 7px;box-shadow:inset 0 0 14px rgba(var(--glow),.22),0 0 10px rgba(var(--glow),.25)}
+
+/* ---- 個人成績 ---- */
+html[data-theme=led] .tile{border:1px solid var(--line);border-radius:6px;background:#0a1014}
+html[data-theme=led] .tile:not(.rk) .tv,html[data-theme=led] .flow .res .pt{font-family:var(--seg)}
+html[data-theme=led] .tile .tv{color:var(--accent)}
+html[data-theme=led] .flow .res .pt{font-size:1.3rem;line-height:1.4}
+html[data-theme=led] .flow .res .pt:not(.neg){color:var(--accent)}
+html[data-theme=led] .tile.rk .tv,html[data-theme=led] .flow .cr .big{text-shadow:0 0 14px rgba(var(--glow),.55)}
+html[data-theme=led] .flow li.now .dot{box-shadow:0 0 0 4px rgba(var(--glow),.25)}
+html[data-theme=led] .flow li.done .dot,html[data-theme=led] .flow li.goal .dot{box-shadow:0 0 8px rgba(var(--glow),.7)}
+html[data-theme=led] .flow .box{border-radius:6px}
+
+/* ---- オーラス ---- */
+html[data-theme=led] .tag.r1{color:var(--accent-fg)}
+html[data-theme=led] .card.res{border-left:3px solid var(--accent)}
+html[data-theme=led] .stp output{color:var(--accent);text-shadow:0 0 12px rgba(var(--glow),.55)}
+
+/* ---- ルール・早見表 ---- */
+html[data-theme=led] .halu,html[data-theme=led] .san{color:var(--accent-fg)}
+html[data-theme=led] details.ch>summary{background:#0e151b;color:var(--fg);border:1px solid var(--line);border-radius:6px;box-shadow:none}
+html[data-theme=led] details.ch[open]>summary{border-color:var(--accent);color:var(--accent);box-shadow:0 4px 14px rgba(0,0,0,.6)}
+html[data-theme=led] details.ch>summary h2{display:block;border-bottom:0;padding:0;background:none}
+html[data-theme=led] details.ch>summary h2::before{display:none}
+html[data-theme=led] table.pt td.na{color:var(--muted)}
+html[data-theme=led] .qmark,html[data-theme=led] tr.qmark td{background:#4a3d08!important}
+html[data-theme=led] .cres b{font-family:var(--seg);font-size:1.5rem;text-shadow:0 0 12px rgba(var(--glow),.55)}

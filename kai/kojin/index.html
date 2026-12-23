@@ -130,6 +130,18 @@ button{font:inherit;font-weight:700;cursor:pointer;border-radius:8px}
 .ghost{background:var(--card2);color:var(--fg);border:1px solid var(--line);padding:8px 12px;font-size:.95rem;min-height:44px}
 .top{position:fixed;right:12px;bottom:12px;background:var(--accent);color:var(--accent-fg);border-radius:50%;width:48px;height:48px;font-size:1.3rem;font-weight:bold;display:none;align-items:center;justify-content:center;text-decoration:none;box-shadow:0 2px 8px rgba(0,0,0,.3)}.top.on{display:flex}
 </style>
+<script>
+// 会のデザイン（taikai.json の theme＝theme/<名前>.css）。前に開いた端末は、覚えた名前（halukai:shell:<会>）で、最初からその見た目で出す。
+// 初めての端末は、設定を読んだときに applyTheme が当てる。トップ・点数入力・個人成績・オーラスで同じ
+(function () {
+  try {
+    var g = new URLSearchParams(location.search).get('g') || 'halu', t = JSON.parse(localStorage.getItem('halukai:shell:' + g)).theme || '';
+    if (!/^[a-z0-9-]{1,20}$/.test(t)) return;
+    document.documentElement.setAttribute('data-theme', t);
+    document.write('<link rel="stylesheet" id="theme" href="../theme/' + t + '.css">');
+  } catch (e) {}
+})();
+</script>
 <script src="../fresh.js" defer></script>
 </head>
 <body>
@@ -150,7 +162,7 @@ button{font:inherit;font-weight:700;cursor:pointer;border-radius:8px}
     <div class="card sum" id="sum" aria-live="polite"></div>
     <div class="charts" id="charts" hidden>
       <figure class="card chart" id="rkfig"><figcaption><span class="ct">順位の推移</span><span class="cn" id="rknote"></span></figcaption><div class="cv" id="rkcv" tabindex="0" role="img"></div></figure>
-      <figure class="card chart" id="ptfig"><figcaption><span class="ct">累計ポイントの推移</span><span class="cn">予選の合計（pt）</span></figcaption><div class="cv" id="ptcv" tabindex="0" role="img"></div></figure>
+      <figure class="card chart" id="ptfig"><figcaption><span class="ct">累計ポイントの推移</span><span class="cn" id="ptnote">予選の合計（pt）</span></figcaption><div class="cv" id="ptcv" tabindex="0" role="img"></div></figure>
     </div>
     <h2 id="flowh">1日の流れ</h2>
     <ol class="flow" id="flow"></ol>
@@ -187,11 +199,21 @@ const fmt = n => (n === null || n === undefined) ? '' : n.toLocaleString('ja-JP'
 // ポイントは 0.1 単位の整数で持ち、表示で小数1桁にする
 const fpt = n => (n === null || n === undefined) ? '' : (n > 0 ? '+' : n < 0 ? '−' : '') + (Math.abs(n) / 10).toLocaleString('ja-JP', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 
-// 会の色とホーム画面の名前（taikai.json の color・short）
+// 会の色・デザインとホーム画面の名前（taikai.json の color・theme・short）。色はページの --accent とブラウザの帯の色に使う
 function applyTheme(c) {
+  const root = document.documentElement, m = document.querySelector('meta[name="theme-color"]'), th = /^[a-z0-9-]{1,20}$/.test(c.theme || '') ? c.theme : '';
   if (/^#[0-9a-fA-F]{6}$/.test(c.color || '')) {
-    document.documentElement.style.setProperty('--accent', c.color);
-    const m = document.querySelector('meta[name="theme-color"]'); if (m) m.setAttribute('content', c.color);
+    root.style.setProperty('--accent', c.color);
+    if (m) m.setAttribute('content', c.color);
+  }
+  // 会のデザイン。色も theme/<名前>.css の中で決める（読めなければ、上の会の色のまま、いつもの見た目で動く）。帯の色は、読めたら（--theme が目印）地の色に合わせる
+  if (!th) { root.removeAttribute('data-theme'); }
+  else {
+    const href = '../theme/' + th + '.css', bar = () => { const s = getComputedStyle(root); if (m && s.getPropertyValue('--theme').trim() === th) m.setAttribute('content', s.getPropertyValue('--bg').trim()); };
+    let l = document.getElementById('theme');
+    if (!l) { l = document.createElement('link'); l.id = 'theme'; l.rel = 'stylesheet'; document.head.appendChild(l); }
+    if (l.getAttribute('href') !== href) l.setAttribute('href', href);
+    root.setAttribute('data-theme', th); l.onload = bar; bar();
   }
   let t = document.querySelector('meta[name="apple-mobile-web-app-title"]');
   if (!t) { t = document.createElement('meta'); t.name = 'apple-mobile-web-app-title'; document.head.appendChild(t); }
@@ -208,7 +230,7 @@ function pageLinks(c, end) {
   document.querySelectorAll('.pnav a.score').forEach(a => { a.hidden = end === null; a.textContent = end ? '対戦結果' : '点数入力'; });
 }
 // 前に読んだ大会設定のうち、名前・色・切り替えボタンの分（キーはほかのページと同じ）
-const SHELL_KEY = 'halukai:shell:' + G, SHELL_F = ['title', 'color', 'short', 'group', 'rule', 'tensu', 'kuji', 'kai', 'date'];
+const SHELL_KEY = 'halukai:shell:' + G, SHELL_F = ['title', 'color', 'short', 'group', 'rule', 'tensu', 'kuji', 'kai', 'date', 'theme'];
 function saveShell(c) { try { localStorage.setItem(SHELL_KEY, JSON.stringify(Object.fromEntries(SHELL_F.map(k => [k, c[k]])))); } catch (e) {} }
 function readShell() {
   try {
@@ -231,7 +253,7 @@ let CFG = null, KUMI = null, KUMI0 = null, KATA = null, DATA = null, ROSTER = {}
 let MODE = 4, TOTAL = 100000, OKA = 0, PRELIM = [], FINALS = [], LOCKED = [];
 const nm = p => (p && ROSTER[p]) || '';
 const dn = p => nm(p) || p || '';
-const dnf = p => p ? p + (nm(p) ? ' ' + nm(p) : '') : '';
+const dnf = p => !p ? '' : jiyu() ? dn(p) : p + (nm(p) ? ' ' + nm(p) : '');   // P番号＋名前。数を決めない会は、ほかのページと同じ名前だけ
 const pnum = p => Number(String(p).slice(1));
 // 選んでいる人（P番号）。URL の #P番号 が先、なければトップで選んだ自分の名前
 let SAVED = '';
@@ -250,8 +272,24 @@ function checkCfg(c) {
   if (!miteiOf(c) && (!Number.isInteger(c.players) || c.players < 3 || c.players > 99)) e.push('players');
   if (!Number.isInteger(c.prelim) || c.prelim < 1 || c.prelim > 20) e.push('prelim');
   if (!c.final || !Number.isInteger(c.final.tables)) e.push('final');
+  if (c.jiyu === true && (c.players !== c.mode || !c.final || c.final.tables !== 0)) e.push('jiyu');
   return e;
 }
+// 半荘の数を決めない会（taikai.json の jiyu が true。2026-12-23）。考え方はトップページの applyJiyu と同じで、このページは、点数が入った半荘だけを出す（次の半荘は出さない）
+const jiyu = () => !!(CFG && CFG.jiyu === true);
+const hasRec = r => Object.keys(recsOf(r)).length > 0;
+function applyJiyu() {
+  if (!jiyu()) return;
+  PRELIM = Array.from({ length: CFG.prelim }, (_, i) => String(i + 1)).filter(hasRec);
+  const p = Array.from({ length: CFG.players }, (_, i) => 'P' + (i + 1)), no = (CFG.tables || [])[0] || 1;
+  KUMI = { kai: CFG.kai, rounds: Object.fromEntries(PRELIM.map(r => [r, { tables: [{ no, p }], rest: [] }])) };
+}
+// 決勝のない会は、予選も決勝もないので「予選」と呼ばない
+const yosen = () => FINALS.length ? '予選 ' : '';
+// 1卓だけの会（決勝なしで、人数が1卓分）。卓と「同じ卓の人」（いつも全員）を出さない
+const solo = () => !!CFG && !FINALS.length && Math.floor(CFG.players / MODE) === 1;
+// 点数が入った時刻。開催日のものは時刻だけ
+const tsShort = ts => { const s = String(ts || ''); return CFG && s.slice(0, 10) === CFG.date ? s.slice(11, 16) : s.slice(0, 16); };
 const rounds = () => (KUMI && KUMI.rounds) ? Object.keys(KUMI.rounds).filter(k => /^\d+$/.test(k)).sort((a, b) => a - b) : [];
 function players() {
   const s = new Set(Array.from({ length: mitei() ? 0 : CFG.players }, (_, i) => 'P' + (i + 1)));
@@ -355,7 +393,8 @@ const goneList = () => { const k = kumiRound(PRELIM[PRELIM.length - 1]); return 
 const junniOn = () => !!(CFG && CFG.final.tables > 0 && CFG.final.junni === 1);
 const isJunniT = (r, t) => junniOn() && String(r) === 'F1' && Number(t) > CFG.final.tables;
 const recOf = (r, t) => recsOf(r)[String(t)] || null;
-const resultDone = () => { const f = FINALS[FINALS.length - 1]; return !!(DATA && f && CFG.final.tables > 0) && Array.from({ length: CFG.final.tables }, (_, i) => recOf(f, i + 1)).every(Boolean); };
+// 数を決めない会は決勝がないので、大会設定の locked に全部の半荘を入れて閉じたら、結果が出たことにする（トップページと同じ）
+const resultDone = () => { if (jiyu()) return !!DATA && PRELIM.length > 0 && Array.from({ length: CFG.prelim }, (_, i) => String(i + 1)).every(r => LOCKED.includes(r)); const f = FINALS[FINALS.length - 1]; return !!(DATA && f && CFG.final.tables > 0) && Array.from({ length: CFG.final.tables }, (_, i) => recOf(f, i + 1)).every(Boolean); };
 // 順位決定戦の卓の順位は点棒の多い順（同じ点棒は予選の順位が上の方）。ここではポイントをつけない。pr は予選の順位（P番号 → 順位）
 function rankOnly(raws, ps, pr) {
   if (!Array.isArray(raws) || raws.some(v => v === null || v === undefined || Number.isNaN(v))) return (raws || []).map(() => null);
@@ -506,10 +545,11 @@ function steps(p) {
   const out = [], pdone = PRELIM.every(roundDone);
   let cum = 0, n = 0, full = true, prev = null;
   PRELIM.forEach((k, idx) => {
-    const s = { pre: true, k, lb: '予選 ' + k + '半荘目', tm: prelimTime(k) }, got = recFor(k, p), plan = got ? null : planFor(k, p);
+    const s = { pre: true, k, lb: yosen() + k + '半荘目', tm: prelimTime(k) }, got = recFor(k, p), plan = got ? null : planFor(k, p);
     if (got) {
       const v = calcTable(got.rec.raw)[got.i];
-      Object.assign(s, { t: got.t, tl: got.t + '卓', mates: got.rec.p.filter(x => x !== p), raw: got.rec.raw[got.i] });
+      Object.assign(s, { t: got.t, tl: solo() ? '' : got.t + '卓', mates: got.rec.p.filter(x => x !== p), raw: got.rec.raw[got.i] });
+      if (solo()) s.tm = tsShort(got.rec.ts) + ' 入力';
       if (v) { s.rank = v.rank; s.pts = v.pts; s.done = true; cum += v.pts; n++; }
     } else if (plan) Object.assign(s, { t: String(plan.no), tl: plan.no + '卓', mates: plan.p.filter(x => x !== p) });
     else { s.off = restOf(k).includes(p) ? '抜け番（0ポイント）' : 'お休み'; s.done = roundDone(k); }
@@ -582,18 +622,18 @@ function renderSum(p, ss) {
   }
   if (x && x.n) {
     const tile = (tl, tv, tf, cls) => '<div class="tile' + (cls ? ' ' + cls : '') + '"><span class="tl">' + tl + '</span><span class="tv">' + tv + '</span><span class="tf">' + tf + '</span></div>';
-    h += '<div class="tiles">' + tile('予選の順位', x.rank + '位' + (x.tie ? '<small>同点</small>' : ''), N + '人中' + (pdone ? '' : '・いま'), 'rk')
-      + tile('予選の合計', '<span class="' + (x.total < 0 ? 'neg' : '') + '">' + fpt(x.total) + '</span>', x.n + '半荘')
-      + tile('平均順位', (x.pos / 12 / x.n).toFixed(2), '予選') + '</div>';
+    h += '<div class="tiles">' + tile(FINALS.length ? '予選の順位' : allLocked() ? '最終順位' : 'いまの順位', x.rank + '位' + (x.tie ? '<small>同点</small>' : ''), N + '人中' + (pdone ? '' : '・いま'), 'rk')
+      + tile(FINALS.length ? '予選の合計' : '合計', '<span class="' + (x.total < 0 ? 'neg' : '') + '">' + fpt(x.total) + '</span>', x.n + '半荘')
+      + tile('平均順位', (x.pos / 12 / x.n).toFixed(2), FINALS.length ? '予選' : x.n + '半荘') + '</div>';
   } else if (DATA_ST === 'ok') h += '<p class="small">まだ点数が入っていません。</p>';
   // 着順の流れ（打った半荘の着順を順に）と、予選の順位の動き（その半荘までの全部の卓が入った時点）
   const played = ss.filter(s => s.done && s.rank);
   if (played.length) {
-    const grp = (lab, arr) => arr.length ? '<div class="cg"><span class="cl">' + lab + '</span>' + arr.map(s => '<span class="chip c' + s.rank + '" title="' + esc(s.lb + ' ' + s.rank + '着') + '">' + s.rank + '</span>').join('') + '</div>' : '';
-    h += '<div class="row"><div class="small">着順の流れ</div><div class="chips">' + grp('予選', played.filter(s => s.pre)) + grp('順位決定戦', played.filter(s => s.junni)) + grp('決勝', played.filter(s => s.fin && !s.junni)) + '</div></div>';
+    const grp = (lab, arr) => arr.length ? '<div class="cg">' + (lab ? '<span class="cl">' + lab + '</span>' : '') + arr.map(s => '<span class="chip c' + s.rank + '" title="' + esc(s.lb + ' ' + s.rank + '着') + '">' + s.rank + '</span>').join('') + '</div>' : '';
+    h += '<div class="row"><div class="small">着順の流れ</div><div class="chips">' + grp(yosen().trim(), played.filter(s => s.pre)) + grp('順位決定戦', played.filter(s => s.junni)) + grp('決勝', played.filter(s => s.fin && !s.junni)) + '</div></div>';
   }
   const tr = ss.filter(s => s.prk);
-  if (tr.length > 1) h += '<div class="row"><div class="small">予選の順位の動き</div><div class="trail">' + tr.map((s, i) => '<span>' + (i ? '→ ' : '') + s.prk + '位</span>').join(' ') + '</div></div>';
+  if (tr.length > 1) h += '<div class="row"><div class="small">' + (FINALS.length ? '予選の順位' : '順位') + 'の動き</div><div class="trail">' + tr.map((s, i) => '<span>' + (i ? '→ ' : '') + s.prk + '位</span>').join(' ') + '</div></div>';
   // 予選が終わった後の行き先（最終順位がまだのとき）
   if (pdone && !fr) {
     const f1 = ss.find(s => s.fin);
@@ -618,9 +658,9 @@ function renderFlow(p, ss) {
     let ln = '';
     // 予選の段は、左に予選の合計、右にその時点の予選の順位（大きく）と1つ前からの動き
     if (s.pre && s.cum !== undefined) {
-      const right = s.prk ? '<span class="cr"><span class="cl">予選</span><b class="big">' + s.prk + '位</b>' + (s.ptie ? '<span class="tie">同点</span>' : '') + mv(s.prev, s.prk) + '</span>'
+      const right = s.prk ? '<span class="cr"><span class="cl">' + (FINALS.length ? '予選' : 'ここまで') + '</span><b class="big">' + s.prk + '位</b>' + (s.ptie ? '<span class="tie">同点</span>' : '') + mv(s.prev, s.prk) + '</span>'
         : s.done && !s.off ? '<span class="small">順位は、この半荘の全部の卓が入ると出ます</span>' : '';
-      h += '<div class="cum pre"><span>予選の合計 <b class="' + (s.cum < 0 ? 'neg' : '') + '">' + fpt(s.cum) + '</b></span>' + right + '</div>';
+      h += '<div class="cum pre"><span>' + (FINALS.length ? '予選の合計' : '合計') + ' <b class="' + (s.cum < 0 ? 'neg' : '') + '">' + fpt(s.cum) + '</b></span>' + right + '</div>';
     } else if (s.fcum !== undefined && FINALS.length > 1) ln = '決勝の合計 <b class="' + (s.fcum < 0 ? 'neg' : '') + '">' + fpt(s.fcum) + '</b>' + (s.fn < FINALS.length ? '<span class="small">（' + s.fn + '半荘目まで）</span>' : '');
     if (ln) h += '<div class="cum">' + ln + '</div>';
     li.innerHTML = h + '</div>';
@@ -632,7 +672,7 @@ function renderFlow(p, ss) {
     li.innerHTML = '<span class="dot" aria-hidden="true"></span><div class="box"><div class="hd"><span class="lb">最終順位</span></div><div class="gv">' + (fr.rank === 1 && !fr.tie ? '🏆 優勝' : fr.rank + '位' + (fr.tie ? '（同点）' : '')) + '</div><div class="small">' + esc(howOf(fr)) + '</div></div>';
     ol.appendChild(li);
   }
-  const notes = ['予選の順位は、その半荘の全部の卓が入った時点の順位です。'];
+  const notes = [FINALS.length ? '予選の順位は、その半荘の全部の卓が入った時点の順位です。' : '順位は、その半荘までの合計ポイントの順位です。'];
   if (junniOn()) notes.push('順位決定戦の着順は、卓の中の点棒の順です（同じ点棒は予選の順位が上の方）。');
   $('flownote').textContent = notes.join('');
 }
@@ -753,28 +793,31 @@ function renderCharts(p, ss) {
   const box = $('charts'), gone = goneList(), N = prelimStats().filter(y => !gone.includes(y.p)).length, fr = finalOf(p);
   const hasF = CFG.final.tables > 0 && FINALS.length > 0, K = hasF ? CFG.final.tables * MODE : 0;
   const ex = s => s.done && s.rank ? 'この半荘 ' + s.rank + '着 ' + fpt(s.pts) : s.off || '';
-  const rp = ss.filter(s => s.pre && s.prk).map(s => ({ i: PRELIM.indexOf(s.k), v: s.prk, s1: s.prk + '位' + (s.ptie ? '（同点）' : ''), s2: '予選 ' + s.k + '半荘目の後', s3: ex(s) }));
+  const rp = ss.filter(s => s.pre && s.prk).map(s => ({ i: PRELIM.indexOf(s.k), v: s.prk, s1: s.prk + '位' + (s.ptie ? '（同点）' : ''), s2: yosen() + s.k + '半荘目の後', s3: ex(s) }));
   if (hasF && fr && rp.length) rp.push({ i: PRELIM.length, v: fr.rank, s1: fr.rank + '位' + (fr.tie ? '（同点）' : ''), s2: '最終順位', s3: howOf(fr), dash: true });
-  const pp = ss.filter(s => s.pre && s.cum !== undefined).map(s => ({ i: PRELIM.indexOf(s.k), v: s.cum, s1: fpt(s.cum), s2: '予選 ' + s.k + '半荘目までの合計', s3: ex(s) }));
+  const pp = ss.filter(s => s.pre && s.cum !== undefined).map(s => ({ i: PRELIM.indexOf(s.k), v: s.cum, s1: fpt(s.cum), s2: yosen() + s.k + '半荘目までの合計', s3: ex(s) }));
   $('rkfig').hidden = !rp.length; $('ptfig').hidden = !pp.length; box.hidden = !rp.length && !pp.length;
   if (box.hidden) return;
+  $('ptnote').textContent = (FINALS.length ? '予選の合計' : '合計') + '（pt）';
+  // 半荘が多いとき（数を決めない会）は、枠の名前を1つおきにする（狭い画面で重ならないように。最後の半荘は必ず出す）
+  const thin = a => a.length > 12 ? a.map((t, i) => (a.length - 1 - i) % 2 ? '' : t) : a;
   // 数字を出す点＝いちばん良い所（最初のもの。最終順位は除く）と最後
   const pick = (P, better) => { const pre = P.filter(q => !q.dash); let b = 0; pre.forEach((q, k) => { if (better(q.v, pre[b].v)) b = k; }); const l = P.length - 1; return b === l ? [l] : [b, l]; };
   if (rp.length) {
     const nmax = Math.max(N, ...rp.map(q => q.v)), band = K > 0 && K < nmax ? [0.5, K + 0.5] : null;
     $('rknote').innerHTML = band ? '<svg class="sw" width="14" height="10" aria-hidden="true" focusable="false"><rect class="band" width="14" height="10" rx="2"/></svg>決勝卓（1〜' + K + '位）' : '';
     drawChart($('rkcv'), {
-      n: PRELIM.length + (hasF ? 1 : 0), xl: PRELIM.concat(hasF ? ['最終'] : []), top: 0.5, bot: nmax + 0.5,
+      n: PRELIM.length + (hasF ? 1 : 0), xl: thin(PRELIM.concat(hasF ? ['最終'] : [])), top: 0.5, bot: nmax + 0.5,
       ticks: rankTicks(nmax, K).map(v => ({ v, t: v + '位' })), band, pts: rp, lab: pick(rp, (a, b) => a < b), fmt: q => q.v + '位',
-      aria: '順位の推移。' + rp.map(q => (q.dash ? '最終順位' : '予選' + PRELIM[q.i] + '半荘目の後') + ' ' + q.v + '位').join('、')
+      aria: '順位の推移。' + rp.map(q => (q.dash ? '最終順位' : yosen().trim() + PRELIM[q.i] + '半荘目の後') + ' ' + q.v + '位').join('、')
     });
   }
   if (pp.length) {
     const tk = ptTicks(Math.min(...pp.map(q => q.v)), Math.max(...pp.map(q => q.v)));
     drawChart($('ptcv'), {
-      n: PRELIM.length, xl: PRELIM.slice(), top: tk[tk.length - 1], bot: tk[0],
+      n: PRELIM.length, xl: thin(PRELIM.slice()), top: tk[tk.length - 1], bot: tk[0],
       ticks: tk.map(v => ({ v, t: ptTick(v) })), zero: true, pts: pp, lab: pick(pp, (a, b) => a > b), fmt: q => fpt(q.v),
-      aria: '累計ポイントの推移（予選の合計）。' + pp.map(q => PRELIM[q.i] + '半荘目まで ' + fpt(q.v)).join('、')
+      aria: '累計ポイントの推移（' + (FINALS.length ? '予選の合計' : '合計') + '）。' + pp.map(q => PRELIM[q.i] + '半荘目まで ' + fpt(q.v)).join('、')
     });
   }
 }
@@ -783,6 +826,7 @@ function renderWho() {
   ['flowh', 'flow', 'flownote'].forEach(id => { $(id).hidden = !p || !rs.length; });
   if (!p || !rs.length) $('charts').hidden = true;
   if (!p) { $('sum').innerHTML = '<p class="small">名前を選ぶと、その人の半荘ごとの結果が、時間の順に出ます。</p>'; return; }
+  if (!rs.length && jiyu()) { $('sum').innerHTML = '<p class="small">' + (DATA_ST === 'wait' ? '点数を読み込んでいます…' : DATA_ST === 'ng' ? '点数を読めませんでした（通信）。下の「最新を読み直す」を押してください。' : 'まだ点数が入っていません。') + '</p>'; return; }
   if (!rs.length) { $('sum').innerHTML = '<p class="small">' + (DATA_ST === 'wait' ? '組み合わせを読み込んでいます…' : DATA_ST === 'ng' ? '組み合わせを読めませんでした（通信）。下の「最新を読み直す」を押してください。' : '組み合わせはまだ決まっていません。') + '</p>'; return; }
   const ss = steps(p);
   renderSum(p, ss);
@@ -797,7 +841,7 @@ function whoOrder(list) {
     return { how: '最終順位', rows: fr.map(x => ({ p: x.p, rank: x.rank })).concat(list.filter(p => !s.has(p)).map(p => ({ p }))) };
   }
   const pl = prelimStats().filter(x => x.n > 0 && list.includes(x.p)), s = new Set(pl.map(x => x.p));
-  if (pl.length) return { how: '予選の順位', rows: pl.map(x => ({ p: x.p, rank: x.rank })).concat(list.filter(p => !s.has(p)).map(p => ({ p }))) };
+  if (pl.length) return { how: FINALS.length ? '予選の順位' : 'いまの順位', rows: pl.map(x => ({ p: x.p, rank: x.rank })).concat(list.filter(p => !s.has(p)).map(p => ({ p }))) };
   return { how: '', rows: list.map(p => ({ p })) };
 }
 function render() {
@@ -854,6 +898,7 @@ function useData(d) {
   SHIFT = Array.isArray(d.shift) ? d.shift.filter(x => x && T_RE.test(String(x.from)) && Number.isInteger(x.min)) : [];
   GLOCK = Array.isArray(d.locked) ? d.locked.map(String) : [];
   applyKuji();
+  applyJiyu();
 }
 const jstHM = () => new Date(Date.now() + 9 * 3600e3).toISOString().slice(11, 16);
 let BUSY = false;
@@ -876,6 +921,9 @@ async function load() {
     PRELIM = Array.from({ length: c.prelim }, (_, i) => String(i + 1));
     FINALS = c.final.tables > 0 ? Array.from({ length: c.final.hanchan }, (_, i) => 'F' + (i + 1)) : [];
     LOCKED = (c.locked || []).map(String);
+    applyJiyu();
+    // 数を決めない会は、トップで名前を選ばない（前の会で選んだ名前が端末に残っていても使わない）
+    if (jiyu() && !hashP()) WHO = '';
     applyTheme(c); saveShell(c);
     setup('');
     $('main').hidden = false;

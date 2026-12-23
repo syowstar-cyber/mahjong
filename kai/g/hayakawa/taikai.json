@@ -1,0 +1,32 @@
+{
+  "kai": "hayakawa-2026-12-26",
+  "group": "早川麻雀研究会",
+  "short": "早川研",
+  "color": "#1d5c3f",
+  "pai": "発",
+  "title": "早川麻雀研究会",
+  "date": "2026-12-26",
+  "place": "麻雀ZOO 博多店",
+  "address": "〒812-0013 福岡県福岡市博多区博多駅東2丁目4-14 5F",
+  "mode": 4,
+  "players": 4,
+  "prelim": 20,
+  "jiyu": true,
+  "shashin": true,
+  "theme": "led",
+  "final": { "tables": 0, "hanchan": 1 },
+  "bakime": true,
+  "doten": "heikin",
+  "tobi": false,
+  "start": 25000,
+  "return": 30000,
+  "uma": [15, 5, -5, -15],
+  "tables": [1],
+  "locked": [],
+  "rule": "rule4.html",
+  "tensu": "tensu4.html",
+  "schedule": [
+    ["13:00", "開始"]
+  ],
+  "api": "https://script.google.com/macros/s/AKfycbzxCQFEJTYpjSEUdVEb5AdZyCeMWLagpyvnV7CuKXsHYbnAu34PV7PEQSKqoauxAzsC/exec"
+}

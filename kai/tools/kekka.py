@@ -88,6 +88,11 @@ def fetch(cfg):
 def build(cfg, kumi, data):
     M, R, T = cfg["mode"], cfg["prelim"], cfg["final"]["tables"]
     H = cfg["final"]["hanchan"] if T > 0 else 0
+    # 半荘の数を決めない会（jiyu。2026-12-23）は、点数が入った最後の半荘まで（ページの applyJiyu と同じ考え方）。決勝のない会は「予選」と呼ばない
+    jiyu = cfg.get("jiyu") is True
+    if jiyu:
+        R = max([int(r) for r, x in (data.get("rounds") or {}).items() if r.isdigit() and x], default=0)
+    yo = "予選" if T > 0 else ""
     prelim = [str(i) for i in range(1, R + 1)]
     finals = [f"F{i}" for i in range(1, H + 1)]
     # 順位決定戦（final.junni が 1）は、決勝1半荘目（F1）の決勝の卓の後ろの番号の卓
@@ -203,7 +208,7 @@ def build(cfg, kumi, data):
         same = j > 0 and prank[rest[j - 1]] == prank[p]
         if same:
             rows[-1]["tie"] = True
-        rows.append({"rank": rows[-1]["rank"] if same else K + j + 1, "tie": same, "p": p, "how": "予選", "val": fpt(tot[p]) if cnt[p] else ""})
+        rows.append({"rank": rows[-1]["rank"] if same else K + j + 1, "tie": same, "p": p, "how": yo or "合計", "val": fpt(tot[p]) if cnt[p] else ""})
     # 入力のそろい具合（組み合わせ表の卓の数。表がなければ人数から）。決勝1半荘目は、順位決定戦の卓も数える
     kr = (kumi or {}).get("rounds") or {}
     want = {r: len((kr.get(r) or {}).get("tables") or []) or len(players) // M for r in prelim}
@@ -213,34 +218,41 @@ def build(cfg, kumi, data):
         want["F1"] += len(junni_split(len(players) - len(gone) - T * M, M))
     short = [f"{r}半荘目 {len(rounds.get(r) or {})}/{want[r]}卓" if r.isdigit() else f"決勝{r[1:]} {len(rounds.get(r) or {})}/{want[r]}卓"
              for r in prelim + finals if len(rounds.get(r) or {}) < want[r]]
+    # 数を決めない会で間が空くのは、取り消したとき（次の半荘は自動で選ばれるため）。そろっていない扱いにしない
+    aki = [r for r in prelim if not rounds.get(r)] if jiyu else []
+    short = [] if jiyu else short
     rest_by = {r: (kr.get(r) or {}).get("rest", []) for r in prelim}
     out_by = {r: (kr.get(r) or {}).get("out", []) for r in prelim}
-    out_last = (kr.get(prelim[-1]) or {}).get("out", [])
+    out_last = (kr.get(prelim[-1]) or {}).get("out", []) if prelim else []
     # 出力
     L = [f"# {cfg.get('group') or cfg.get('title', '')} {cfg.get('date') or cfg['kai']}", ""]
-    rule = f"{M}麻・予選{R}半荘" + (f"・決勝{T}卓{H}半荘" if H else "") + ("・順位決定戦1半荘" if junni else "") + f"・{cfg['start']:,}点持ち{cfg['return']:,}点返し"
+    rule = f"{M}麻・{yo}{R}半荘" + (f"・決勝{T}卓{H}半荘" if H else "") + ("・順位決定戦1半荘" if junni else "") + f"・{cfg['start']:,}点持ち{cfg['return']:,}点返し"
     L += [f"- {cfg.get('title', '')}（{rule}）。", f"- 出席 {len(players)}人。点数の最終更新 {data.get('updated') or '―'}。"]
     if out_last:
         L.append(f"- 途中で抜けた人: {'・'.join(dn(p) for p in out_last)}。")
-    L.append("- 点数がそろっていない半荘: " + ("、".join(short) if short else "なし") + "。")
+    if jiyu:
+        L.append("- 間で空いている半荘: " + ("、".join(f"{r}半荘目" for r in aki) if aki else "なし") + "。")
+    else:
+        L.append("- 点数がそろっていない半荘: " + ("、".join(short) if short else "なし") + "。")
     L += ["", "## 最終順位", "", "| 順位 | 名前 | 決め方 | 点 |", "|---|---|---|---|"]
     for x in rows:
         win = "　優勝" if x["rank"] == 1 and not x["tie"] and not short else ""
         L.append(f"| {x['rank']}{' 同点' if x['tie'] else ''} | {dn(x['p'])}{win} | {x['how']} | {x['val']} |")
-    L += ["", "## 予選の集計", "", "| 順位 | 名前 | " + " | ".join(prelim) + " | 合計 |", "|---|---|" + "---|" * len(prelim) + "---|"]
+    L += ["", f"## {yo or '半荘ごと'}の集計", "", "| 順位 | 名前 | " + " | ".join(prelim) + " | 合計 |", "|---|---|" + "---|" * len(prelim) + "---|"]
     for p in rk:
         cells = [fpt(by[p][r]) if r in by[p] else ("抜け" if p in rest_by[r] else "お休み" if p in out_by[r] else "") for r in prelim]
         tie = cnt[p] > 0 and any(q != p and cnt[q] > 0 and prank[q] == prank[p] for q in players)
         split = p in cmpof and cnt[p] > 0 and any(q != p and cnt[q] > 0 and tot[q] == tot[p] for q in players)
         mark = " 同点" if tie else f" {kime(p)}" if split else ""
         L.append(f"| {prank[p]}{mark} | {dn(p)} | " + " | ".join(cells) + f" | {fpt(tot[p]) if cnt[p] else ''} |")
-    L += ["", "## 卓ごとの点棒", ""]
+    # 数を決めない会は1卓だけで、名簿の順に入れる（席の順ではない）ので、卓の番号と風を付けない
+    L += ["", "## 半荘ごとの点棒" if jiyu else "## 卓ごとの点棒", ""]
     for r in prelim + finals:
         recs = rounds.get(r) or {}
         if not recs:
             continue
         L.append(f"- {r + '半荘目' if r.isdigit() else '決勝' + r[1:]}: " + "／".join(
-            f"{'順位決定戦' if is_junni(r, t) else ''}{t}卓 " + "・".join(f"{WINDS[i]}{dn(p)} {recs[t]['raw'][i]:,}" for i, p in enumerate(recs[t]["p"])) for t in sorted(recs, key=int)))
+            f"{'順位決定戦' if is_junni(r, t) else ''}{'' if jiyu else t + '卓 '}" + "・".join(f"{'' if jiyu else WINDS[i]}{dn(p)} {recs[t]['raw'][i]:,}" for i, p in enumerate(recs[t]["p"])) for t in sorted(recs, key=int)))
     return "\n".join(L) + "\n", rows
 
 
@@ -285,6 +297,8 @@ def main():
         raise SystemExit(f"受け口の回（{data.get('kai')}）が大会設定（{cfg['kai']}）と違う")
     if cfg.get("kuji") and not (kumi or {}).get("rounds"):
         kumi = kuji_kumi(cfg, Path(a.kata or gdir / "kata.json"), data) or kumi
+    if cfg.get("jiyu") is True and not any(data.get("rounds", {}).values()):
+        raise SystemExit("点数がまだ1半荘も入っていない")
     text, _ = build(cfg, kumi, data)
     sys.stdout.write(text)
 

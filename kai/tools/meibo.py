@@ -6,7 +6,7 @@
   python kai/tools/meibo.py <名簿ファイル>   … 名簿を送る。ファイルは UTF-8 で1行1人「P1 呼び名」（空白かタブで区切る）
                                                渡した番号だけ直す（直したい人の行だけ送ってもよい）
   python kai/tools/meibo.py --show            … 受け口の名簿の人数と番号を出す
-  python kai/tools/meibo.py --test            … 初回のテスト送信。回 setup-test に決勝最終実況と名簿と1卓を送り、読み直し、消して空に戻るかを見る
+  python kai/tools/meibo.py --test            … 初回のテスト送信。回 setup-test に決勝最終実況と名簿と1卓と20半荘目を送り、読み直し、消して空に戻るかを見る
   --group で会を選ぶ（既定は halu）。--config は試験用（既定は kai/g/<会>/taikai.json）
 人数未定の回の出欠は LINE を正とする（2026-12-05 主催）。出席が決まったら、主催にもらった呼び名で名簿ファイルを作って送る
 （2026-11-17〜12-05 の、出席確認の一覧へ送る --shukketsu と、チェックから名簿を作る --kakutei は消した）
@@ -93,7 +93,7 @@ def show(api):
 
 
 def test(api):
-    """回 setup-test で、決勝最終実況→名簿→1卓→読み直し→取り消し→名簿と実況を消す→空に戻る、を確かめる（送信履歴 LOG と最終更新 U_setup-test は残る）"""
+    """回 setup-test で、決勝最終実況→名簿→1卓→読み直し→取り消し→20半荘目の4人→名簿と実況を消す→空に戻る、を確かめる（送信履歴 LOG と最終更新 U_setup-test は残る）"""
     steps = []
     def need(ok, what):
         steps.append(("OK " if ok else "NG ") + what)
@@ -119,13 +119,21 @@ def test(api):
          and (j["data"].get("live") or {}).get("seats") == live["seats"], "読み直す（GET）")
     j = api.post({"action": "clear", "kai": TEST_KAI, "round": "1", "table": 1})
     need(j.get("ok") and "1" not in j["data"]["rounds"], "1卓を取り消す")
+    # 半荘の数を決めない会（taikai.json の jiyu）は、上限の20半荘目まで使う（2026-12-23）
+    four = {"action": "score", "kai": TEST_KAI, "table": 1, "p": ["P1", "P2", "P3", "P4"], "raw": [45000, 35000, 25000, -5000]}
+    j = api.post({**four, "round": "20"})
+    need(j.get("ok") and j["data"]["rounds"]["20"]["1"]["raw"] == four["raw"], "20半荘目（4人・マイナスあり）を送る")
+    j = api.post({**four, "round": "21"})
+    need(not j.get("ok") and j.get("error") == "round", "21半荘目を断る")
+    j = api.post({"action": "clear", "kai": TEST_KAI, "round": "20", "table": 1})
+    need(j.get("ok") and "20" not in j["data"]["rounds"], "20半荘目を取り消す")
     j = api.post({"action": "roster", "kai": TEST_KAI, "names": {"P1": "", "P2": ""}})
     need(j.get("ok") and not j["data"]["roster"], "名簿を消す")
     j = api.post({"action": "live", "kai": TEST_KAI, "live": None})
     need(j.get("ok") and j["data"].get("live") is None, "決勝最終実況を消す")
     j = api.get(TEST_KAI)
     need(j.get("ok") and not j["data"]["rounds"] and not j["data"]["roster"] and j["data"].get("live") is None, "空に戻った")
-    print("OK test 受け口は使える（10項目）")
+    print(f"OK test 受け口は使える（{len(steps)}項目）")
     print("\n".join(steps))
 
 

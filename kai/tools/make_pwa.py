@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 """会ごとのホーム画面のアプリ（PWA）の材料を作る。kai/g/<会>/taikai.json の short・group・color・pai から、
 同じフォルダへ manifest.json とアイコン（icon-512.png・icon-192.png・icon-180.png）を書く。
+theme（会のデザイン）がある会は、開くときの地の色と帯の色を、kai/theme/<名前>.css の --bg に合わせる（アイコンは会の色のまま）。
 アイコンは、会の色の地に白い麻雀牌を置き、牌の字（pai）を描く。字体は Windows の Yu Gothic の太字を読むだけで使う。
 
 使い方:
@@ -44,6 +45,17 @@ def icon(color, pai):
     return im
 
 
+def theme_bg(name):
+    """会のデザイン（taikai.json の theme）の地の色。theme のない会は None"""
+    if not name:
+        return None
+    css = KAI / "theme" / f"{name}.css"
+    m = re.search(r"--bg:(#[0-9a-fA-F]{6})\b", css.read_text(encoding="utf-8")) if re.fullmatch(r"[a-z0-9-]{1,20}", name) and css.exists() else None
+    if not m:
+        raise SystemExit(f"theme {name}: kai/theme/{name}.css か、その中の --bg がない")
+    return m.group(1)
+
+
 def make(gdir):
     cfg = json.loads((gdir / "taikai.json").read_text(encoding="utf-8"))
     g = gdir.name
@@ -51,6 +63,7 @@ def make(gdir):
     if not re.fullmatch(r"#[0-9a-fA-F]{6}", color):
         raise SystemExit(f"{g}: color は #RRGGBB")
     pai = (cfg.get("pai") or "中")[:1]
+    bg = theme_bg(cfg.get("theme"))
     big = icon(color, pai)
     for name, px in SIZES.items():
         big.resize((px, px), Image.LANCZOS).save(gdir / name, optimize=True)
@@ -58,14 +71,15 @@ def make(gdir):
     start = "../../" if g == "halu" else f"../../?g={g}"
     man = {
         "id": f"/mahjong/kai/?g={g}",
-        "name": (cfg.get("group") or cfg.get("title") or g) + "（組み合わせと点数）",
+        # 半荘の数を決めない会（jiyu）は、いつも全員が同じ卓で打つので、組み合わせがない
+        "name": (cfg.get("group") or cfg.get("title") or g) + ("（点数）" if cfg.get("jiyu") is True else "（組み合わせと点数）"),
         "short_name": cfg.get("short") or cfg.get("group") or g,
         "lang": "ja",
         "start_url": start,
         "scope": "../../",
         "display": "standalone",
-        "background_color": "#f7f7f5",
-        "theme_color": color,
+        "background_color": bg or "#f7f7f5",
+        "theme_color": bg or color,
         "icons": [
             {"src": "icon-192.png", "sizes": "192x192", "type": "image/png"},
             {"src": "icon-512.png", "sizes": "512x512", "type": "image/png"},
