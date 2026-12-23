@@ -190,7 +190,9 @@ addEventListener('scroll', () => { const b = document.querySelector('.top'); if 
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const fmt = n => n.toLocaleString('ja-JP');
 const pt1 = n => (Math.abs(n) / 10).toLocaleString('ja-JP', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
-const fpt = n => (n > 0 ? '+' : n < 0 ? '−' : '') + pt1(n);
+// マイナスのポイントの印。taikai.json の sankaku が true の会は ▲（色を見分けにくい人にも、形で分かる）。点棒の「−」は変えない。トップ・点数入力・個人成績・オーラスで同じ
+const minus = () => CFG && CFG.sankaku === true ? '▲' : '−';
+const fpt = n => (n > 0 ? '+' : n < 0 ? minus() : '') + pt1(n);
 
 let CFG = null, MODE = 4, OKA = 0;
 

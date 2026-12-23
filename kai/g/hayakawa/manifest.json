@@ -6,8 +6,8 @@
   "start_url": "../../?g=hayakawa",
   "scope": "../../",
   "display": "standalone",
-  "background_color": "#06080a",
-  "theme_color": "#06080a",
+  "background_color": "#eef1f4",
+  "theme_color": "#eef1f4",
   "icons": [
     {
       "src": "icon-192.png",

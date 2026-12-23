@@ -70,6 +70,13 @@ tr.line td{border-bottom:4px solid var(--ng)}
 #tbl tr.me td{background:var(--soft)}
 #tbl tr.me td.nm{box-shadow:inset 4px 0 0 var(--accent),inset -1px 0 0 var(--line)}
 td.neg,.neg{color:var(--ng)}
+/* 数を決めない会（jiyu）の、半荘ごとの表（人が横・半荘が縦）。トップの table.han と同じ形 */
+table.han{table-layout:fixed}
+table.han th,table.han td{width:auto;text-align:right;vertical-align:middle;white-space:normal;font-variant-numeric:tabular-nums}
+table.han thead th{overflow-wrap:anywhere;text-wrap:balance}
+table.han th:first-child{width:3.2em;text-align:center;white-space:nowrap}
+table.han td b,table.han td span{display:block;line-height:1.5}
+table.han td b.c1{color:var(--accent)}
 .tools{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0}
 .small{color:var(--muted);font-size:.9rem}
 .hint{background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:10px 12px;font-size:.95rem}
@@ -162,6 +169,7 @@ summary{cursor:pointer;font-weight:700;margin:-8px -12px;padding:8px 12px}
   <div class="tw">
     <table id="tbl"><thead></thead><tbody></tbody></table>
   </div>
+  <div id="hanbox" hidden></div>
   <p class="small" id="tbllead" style="margin:8px 0" hidden></p>
   <details id="tblhow"><summary>表の見方</summary><ul class="small" id="tblnote" style="padding-left:1.3em;margin:4px 0"></ul></details>
 
@@ -294,7 +302,10 @@ const LOCKED_TEXT = 'この半荘は確定しました。点数は変えられ�
 const BAD_UNIT = '百点単位の整数で入れてください（25,300点なら 253）';
 const fmt = n => (n === null || n === undefined) ? '' : n.toLocaleString('ja-JP');
 // ポイントは 0.1 単位の整数で持ち、表示で小数1桁にする（浮動小数の誤差を出さない）
-const fpt = n => (n === null || n === undefined) ? '' : (n > 0 ? '+' : n < 0 ? '−' : '') + (Math.abs(n) / 10).toLocaleString('ja-JP', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+// マイナスのポイントの印。taikai.json の sankaku が true の会は ▲（色を見分けにくい人にも、形で分かる）。点棒の「−」は変えない。トップ・点数入力・個人成績・オーラスで同じ
+const minus = () => CFG && CFG.sankaku === true ? '▲' : '−';
+const isNeg = t => /^[−▲]/.test(t);
+const fpt = n => (n === null || n === undefined) ? '' : (n > 0 ? '+' : n < 0 ? minus() : '') + (Math.abs(n) / 10).toLocaleString('ja-JP', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 function say(id, t, ok) { const m = $(id); m.textContent = t; m.className = 'msg ' + (ok ? 'ok' : 'ng'); }
 
 let CFG = null, KUMI = null, KATA = null, DATA = { rounds: {}, roster: {}, updated: null }, ROSTER = {}, AGERANK = {};
@@ -480,6 +491,7 @@ function checkCfg(c) {
   if (c.jiyu !== undefined && typeof c.jiyu !== 'boolean') e.push('jiyu は true か false');
   else if (c.jiyu === true && (c.players !== c.mode || f.tables !== 0)) e.push('jiyu の会は、players は mode と同じ数・final.tables は 0');
   if (c.shashin !== undefined && typeof c.shashin !== 'boolean') e.push('shashin は true か false');
+  if (c.sankaku !== undefined && typeof c.sankaku !== 'boolean') e.push('sankaku は true か false');
   if (!Number.isInteger(c.start) || c.start <= 0 || c.start % 100) e.push('start は100点単位');
   if (!Number.isInteger(c.return) || c.return < c.start || c.return % 100) e.push('return は100点単位で start 以上');
   const u = c.uma;
@@ -515,7 +527,7 @@ let SHASHIN = false;
 function loadShashin() {
   if (SHASHIN || CFG.shashin !== true) return;
   SHASHIN = true;
-  const s = document.createElement('script'); s.src = 'shashin.js?v=1'; s.onerror = () => { SHASHIN = false; s.remove(); }; document.head.appendChild(s);
+  const s = document.createElement('script'); s.src = 'shashin.js?v=2'; s.onerror = () => { SHASHIN = false; s.remove(); }; document.head.appendChild(s);
 }
 // 大会設定・組み合わせ・確定（受け口の確定も）の形が変わったときだけ、半荘の選択肢や表の見出しを作り直す。入力中は作り直さない（次の読み込みでもう一度比べる）
 function reshape() {
@@ -608,7 +620,7 @@ function prelimStats() {
     (rec.p || []).forEach((p, i) => {
       const x = add(p), v = res[i];
       if (!v) return;
-      x.by[r] = { pts: v.pts, table: t }; x.total += v.pts; x.n++;
+      x.by[r] = { pts: v.pts, table: t, rank: v.rank }; x.total += v.pts; x.n++;
       x.pos += (v.rank + v.hi) * 6;                          // 並んだ順位の平均×12
       if (v.hi === MODE) x.last += 12 / (v.hi - v.rank + 1);   // 最下位の回数×12（並んだら人数で分ける）
     });
@@ -805,9 +817,16 @@ function roundOpts(keep) {
   if ([...qround.options].some(o => o.value === keep)) qround.value = keep;
 }
 // 集計表の見出し。合計とラインを名前のすぐ右に置く（狭い画面でも横に動かさずに見える）。半荘ごとのポイントはその右。
-// 点数を読み直すたびにも作る（入力中は半荘の選択肢を作り直さないので、見出しだけ古いまま列がずれないように）。全員がいつも打つ会（jiyu）は、打った数の列を出さない
+// 点数を読み直すたびにも作る（入力中は半荘の選択肢を作り直さないので、見出しだけ古いまま列がずれないように）。全員がいつも打つ会（jiyu）は、半荘ごとの列と打った数の列を出さず、半荘ごとは下の別の表（jiyuHan）に出す
 function tblHead() {
-  $('tbl').querySelector('thead').innerHTML = '<tr><th>順位</th><th class="l nm">プレイヤー</th><th>合計pt</th>' + (lineShow() ? '<th>' + lineK() + '位ライン</th>' : '') + cols().map(r => '<th>' + r + '</th>').join('') + (jiyu() ? '' : '<th>半荘</th>') + '</tr>';
+  $('tbl').querySelector('thead').innerHTML = '<tr><th>順位</th><th class="l nm">プレイヤー</th><th>合計pt</th>' + (lineShow() ? '<th>' + lineK() + '位ライン</th>' : '') + (jiyu() ? '' : cols().map(r => '<th>' + r + '</th>').join('') + '<th>半荘</th>') + '</tr>';
+}
+// 数を決めない会の、半荘ごとの着順とポイント（人が横・半荘が縦・新しい半荘が上）。トップの jiyuHan と同じ（どちらかを直したら、もう片方も直す）
+function jiyuHan() {
+  const by = Object.fromEntries(prelimStats().map(x => [x.p, x.by])), ps = Object.keys(by).sort((a, b) => pnum(a) - pnum(b));
+  return '<div class="tw"><table class="han"><thead><tr><th>半荘</th>' + ps.map(p => '<th>' + esc(dn(p)) + '</th>').join('') + '</tr></thead><tbody>'
+    + cols().slice().reverse().map(r => '<tr><th>' + r + '</th>' + ps.map(p => { const b = by[p][r]; return b ? '<td><b' + (b.rank === 1 ? ' class="c1"' : '') + '>' + b.rank + '着</b><span' + (b.pts < 0 ? ' class="neg"' : '') + '>' + esc(fpt(b.pts)) + '</span></td>' : '<td></td>'; }).join('') + '</tr>').join('')
+    + '</tbody></table></div>';
 }
 function buildStatic() {
   roundOpts(qround.value);
@@ -948,7 +967,7 @@ function seatLabels() {
   done.textContent = !LOADED ? (!API ? '' : API_NG ? '点数を読めませんでした（通信）。少し待ってから、下の「最新に更新」を押してください。' : '点数を読み込んでいます…')
     : now ? roundLabel(r) + 'は、入力している間に、ほかの端末から記録されました（' + tsShort(now.ts) + '）。送るときに、もう一度確かめます。'
     : last && r !== nextRound() ? roundLabel(r) + 'は空いています。入れて送ると、' + roundLabel(r) + 'として記録します。'
-    : last ? roundLabel(last) + 'まで記録しました（' + tsShort((Object.values(recsOf(last))[0] || {}).ts) + '）。次は' + roundLabel(r) + 'です。' : '';
+    : last ? roundLabel(last) + 'まで記録しました（' + tsShort((Object.values(recsOf(last))[0] || {}).ts) + '）' : '';
   done.hidden = !done.textContent;
 }
 function fillSeats() {
@@ -1102,7 +1121,9 @@ function preview() {
   document.querySelectorAll('#seats .pt').forEach((el, i) => { el.textContent = res[i] ? res[i].rank + '位' + (res[i].tie ? '(同点)' : '') + (res[i].pts === null ? '' : ' ' + fpt(res[i].pts)) : ''; el.className = 'pt' + (res[i] && res[i].pts < 0 ? ' neg' : ''); });
   const filled = seats.filter(s => s.raw !== null && !Number.isNaN(s.raw));
   const sum = filled.reduce((a, s) => a + s.raw, 0), total = CFG.start * seats.length;
-  $('qsum').textContent = fmt(sum);
+  const hit = filled.length === seats.length && sum === total;
+  $('qsum').textContent = fmt(sum); $('qsum').classList.toggle('ok', hit);
+  if (jiyu()) $('qsumlab').textContent = hit ? '合計' : '合計（' + fmt(total) + 'になるはず）';   // 合ったら1行に縮める
   const warn = [], ps = seats.map(s => s.p).filter(Boolean);
   if (new Set(ps).size < ps.length) warn.push('同じ人が2つの席に選ばれています。');
   if (seats.some(s => s.bad)) warn.push(BAD_UNIT + '。直すまで送れません。');
@@ -1221,7 +1242,7 @@ function fillSeatsButtons() {
 // たたむ箱の開け閉め。key が変わった時だけ決める（人が開け閉めしたものは、読み直しで戻さない）
 const FOLD = {};
 function autoOpen(id, key, open) { if (FOLD[id] === key) return; FOLD[id] = key; $(id).open = open; }
-function cell(tr, text, cls) { const td = document.createElement('td'); td.textContent = text; if (cls) td.className = cls; if (typeof text === 'string' && text.startsWith('−')) td.classList.add('neg'); tr.appendChild(td); return td; }
+function cell(tr, text, cls) { const td = document.createElement('td'); td.textContent = text; if (cls) td.className = cls; if (isNeg(text)) td.classList.add('neg'); tr.appendChild(td); return td; }
 function render(d) {
   DATA = (d && d.rounds) ? d : { rounds: {}, roster: {}, updated: null };
   if (d && d.rounds) LOADED = true;
@@ -1239,7 +1260,7 @@ function render(d) {
   entryState();
   // 最終更新の時刻は、点数が1卓でも入ってから出す（前は名簿を送った時刻が「最終更新」に出た。使いやすさの総点検の指摘13）
   const anyRec = Object.values(DATA.rounds || {}).some(o => o && Object.keys(o).length);
-  $('updated').textContent = !API ? '' : DATA.updated && anyRec ? '最終更新 ' + DATA.updated : 'まだ報告がありません';
+  $('updated').textContent = !API ? '' : !DATA.updated || !anyRec ? 'まだ報告がありません' : jiyu() ? tsShort(DATA.updated) + ' 更新' : '最終更新 ' + DATA.updated;
   // 卓の入力状況
   const st = $('status'); st.innerHTML = '';
   // 数を決めない会は、入っている数と、間で取り消して空いた半荘だけ
@@ -1270,11 +1291,12 @@ function render(d) {
     cell(tr, dn(x.p), 'l nm');
     cell(tr, x.n ? fpt(x.total) : '');
     if (showLine) cell(tr, borderText(rk, x));
-    cols().forEach(r => cell(tr, x.by[r] ? fpt(x.by[r].pts) : restOf(r).includes(x.p) ? '抜け' : ''));
-    if (!jiyu()) cell(tr, x.n + '/' + PRELIM.length);
+    if (!jiyu()) { cols().forEach(r => cell(tr, x.by[r] ? fpt(x.by[r].pts) : restOf(r).includes(x.p) ? '抜け' : '')); cell(tr, x.n + '/' + PRELIM.length); }
     tb.appendChild(tr);
   });
-  const notes = ['合計ポイントの順です。右の 1・2… は半荘ごとのポイントです。' + (hasNuke() ? '抜け番の半荘は0ポイントです。' : ''), heikin() ? '合計が同じ人は、' + (FINALS.length ? '予選の' : '') + '平均順位が上（数字が小さい）の人が上位です（「平均順位」と出ます）。それも同じなら' + lastName() + 'が低い人です（「' + lastName() + '」）。それも同じなら、同じ順位の数字で「同点」と出ます' + (jiyu() ? '' : '（運営が決める）') + '。' : nenrei() ? '合計が同じ人は、年齢が上の人が上位です。生年月日が入るまでは、同じ順位の数字で「同点」と出ます（入ると「年齢」）。' : '合計が同じ人は、同じ順位の数字で「同点」と出ます。'];
+  $('hanbox').hidden = !(jiyu() && cols().length);
+  $('hanbox').innerHTML = $('hanbox').hidden ? '' : '<h3>半荘ごとの着順とポイント</h3>' + jiyuHan();
+  const notes = ['合計ポイントの順です。' + (jiyu() ? '半荘ごとの表は、上が新しい半荘です。' : '右の 1・2… は半荘ごとのポイントです。') + (hasNuke() ? '抜け番の半荘は0ポイントです。' : ''), heikin() ? '合計が同じ人は、' + (FINALS.length ? '予選の' : '') + '平均順位が上（数字が小さい）の人が上位です（「平均順位」と出ます）。それも同じなら' + lastName() + 'が低い人です（「' + lastName() + '」）。それも同じなら、同じ順位の数字で「同点」と出ます' + (jiyu() ? '' : '（運営が決める）') + '。' : nenrei() ? '合計が同じ人は、年齢が上の人が上位です。生年月日が入るまでは、同じ順位の数字で「同点」と出ます（入ると「年齢」）。' : '合計が同じ人は、同じ順位の数字で「同点」と出ます。'];
   if (rk.some(x => x.p === me)) notes.push('色のついた行は、トップで選んだ自分の名前です。');
   if (K) notes.push('名前が太字の' + K + '人が決勝に進みます（上から順。途中で抜けた人は飛ばします）。' + (junni() ? 'ほかの人は順位決定戦です。' : ''));
   if (showLine) notes.push('「' + K + '位ライン」は、自分を除いた人の合計の上から' + K + '番目との差です。「あと」は上回るのに要るポイント、「圏内」は' + (K + 1) + '位との差です。');

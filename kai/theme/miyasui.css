@@ -1,0 +1,308 @@
+/* 見やすさを決めてから作ったデザイン（2026-12-24 早川麻雀研究会。主催「人間工学的に見やすい画面を一度調べてそれを適応してみて」）。taikai.json の "theme": "miyasui" の会で、各ページが読む。
+   ページの <style> は変えず、html[data-theme=miyasui] の上書きだけで作る。守る決まりと出典は kai/README.md の「見やすさの決まり」。直すときも、この6つを外さない:
+   1 明るい地に濃い字  2 字は16px以上・名前と合計は20px以上  3 数字はふつうの書体で桁をそろえる  4 赤と緑で意味を分けない（色は 青緑＝押す所と1位、朱＝マイナスと注意 の2つだけ）  5 横に動かす表を作らない  6 押す所は高さ48px以上・主なボタンと欄は56px以上
+   色はここで決める（会の色 color は使わない。ページが入れる会の色に勝つよう、--accent だけ !important を付ける）。
+   --theme は、このファイルを読めたかをページが確かめる目印（名前と同じにする）。--bg はホーム画面のアプリの地の色にも使う（tools/make_pwa.py）。--cfs は個人成績のグラフの目盛りの字の大きさ（.tk・.dl とそろえる） */
+html[data-theme=miyasui]{--theme:miyasui;--bg:#eef1f4;--fg:#14191e;--muted:#3f4a54;--line:#c3ccd4;--field:#66727d;--accent:#005b52!important;--accent-fg:#fff;--card:#fff;--card2:#f4f6f8;--soft:#e3f1ee;--focus:#0b57d0;--ok:#005b52;--ng:#b83200;--halu:#005b52;--halu-bg:#e3f1ee;--san:#0b57d0;--san-bg:#e8f0fd;--cfs:16;--num:-apple-system,BlinkMacSystemFont,Roboto,"Segoe UI","Helvetica Neue",Arial,"Hiragino Sans","Noto Sans JP",sans-serif;color-scheme:light}
+
+/* ---- 全ページ: 字・見出し・切り替えボタン・箱・ボタン・欄・表 ---- */
+html[data-theme=miyasui] body{line-height:1.6}
+html[data-theme=miyasui] .small,html[data-theme=miyasui] .note,html[data-theme=miyasui] .src,html[data-theme=miyasui] header .sub{font-size:1rem;line-height:1.55}
+html[data-theme=miyasui] .hint,html[data-theme=miyasui] .ex,html[data-theme=miyasui] .lead{font-size:1.0625rem;line-height:1.55}
+html[data-theme=miyasui] header{border-bottom:0;margin-bottom:8px;padding-bottom:0}
+/* 副題は「、」「・」の所でだけ折る（入らないときは、ふつうに折る） */
+html[data-theme=miyasui] header .sub{text-wrap:balance;word-break:keep-all;overflow-wrap:anywhere}
+html[data-theme=miyasui] :is(p,li,div):is(.small,.note,.hint,.lead,.src){text-wrap:pretty}
+html[data-theme=miyasui] header h1{font-size:1.25rem;line-height:1.4}
+html[data-theme=miyasui] h2{margin:26px 0 8px;padding:0;background:none;color:var(--fg);border-radius:0;box-shadow:none;font-size:1.25rem;line-height:1.4}
+html[data-theme=miyasui] h3{margin:20px 0 6px;padding-left:0;border-left:0;font-size:1.125rem;line-height:1.45}
+/* 早見表の章の見出しは、画面の上に貼りつくので、地の色を付ける（下の字と重ねない） */
+html[data-theme=miyasui] :is(.wrap,#content)>h2{padding:8px 0;background:var(--bg);border-bottom:2px solid var(--fg)}
+html[data-theme=miyasui] .pnav{display:grid;grid-template-columns:repeat(auto-fit,minmax(30%,1fr));gap:6px;margin:10px 0 14px}
+@media (min-width:600px){html[data-theme=miyasui] .pnav{grid-template-columns:repeat(auto-fit,minmax(100px,1fr))}}
+html[data-theme=miyasui] .pnav a:not([hidden]){display:flex;align-items:center;justify-content:center;min-height:48px;padding:4px;border:1px solid var(--field);border-radius:8px;background:var(--card);color:var(--fg);font-size:1rem;line-height:1.3}
+html[data-theme=miyasui] .pnav a[aria-current=page]{border-color:var(--accent);background:var(--accent);color:var(--accent-fg)}
+html[data-theme=miyasui] .card,html[data-theme=miyasui] .tw,html[data-theme=miyasui] details,html[data-theme=miyasui] .hint{border-color:var(--line);border-radius:10px}
+html[data-theme=miyasui] .card{padding:14px}
+html[data-theme=miyasui] .hint{background:var(--card)}
+html[data-theme=miyasui] summary{min-height:48px;display:flex;align-items:center;gap:8px;list-style:none;font-size:1.0625rem;line-height:1.45}
+html[data-theme=miyasui] summary::-webkit-details-marker{display:none}
+/* 開くかどうかの印。開くと下向き */
+html[data-theme=miyasui] summary::before{content:"";flex:none;width:9px;height:9px;margin:0 4px 0 2px;border:solid var(--fg);border-width:0 3px 3px 0;transform:rotate(-45deg)}
+html[data-theme=miyasui] details[open]>summary::before{transform:translateY(-3px) rotate(45deg)}
+html[data-theme=miyasui] select,html[data-theme=miyasui] input:not([type=checkbox]):not([type=radio]){min-height:52px;border:2px solid var(--field);border-radius:8px;background:#fff;color:var(--fg);font-size:1.125rem}
+html[data-theme=miyasui] .primary{min-height:60px;border-radius:10px;font-size:1.25rem;line-height:1.35}
+html[data-theme=miyasui] .ghost,html[data-theme=miyasui] .info a.map{min-height:48px;border:1px solid var(--field);border-radius:8px;background:#fff;color:var(--fg);font-size:1.0625rem}
+html[data-theme=miyasui] table{font-size:1.0625rem;line-height:1.5}
+html[data-theme=miyasui] th{background:var(--card);color:var(--muted);border-bottom:2px solid var(--fg);font-size:1rem}
+html[data-theme=miyasui] tbody th{border-bottom:1px solid var(--line)}
+html[data-theme=miyasui] td{border-bottom-color:var(--line);font-variant-numeric:tabular-nums}
+html[data-theme=miyasui] tr:nth-child(even) td{background:var(--card)}
+html[data-theme=miyasui] tbody:last-child tr:last-child>*{border-bottom:0}
+html[data-theme=miyasui] .top{border-radius:10px;width:52px;height:52px;box-shadow:none;border:2px solid #fff}
+/* 「↑」は数字に重なるので、ルールと早見表だけに出す */
+html[data-theme=miyasui] body:has(#jibox,#seats,#flow) .top{display:none}
+
+/* ---- いまの順位（1人1行）・半荘ごとの表（人が横・半荘が縦） ---- */
+html[data-theme=miyasui] table.jun td{padding:11px 10px}
+html[data-theme=miyasui] table.jun th{padding:8px 10px}
+html[data-theme=miyasui] table.jun th:first-child,html[data-theme=miyasui] table.jun td:first-child{width:58px;padding-left:4px;padding-right:4px}
+html[data-theme=miyasui] table.jun td:first-child b{display:inline-grid;place-items:center;width:38px;height:38px;border:2px solid var(--field);border-radius:8px;font:700 1.375rem/1 var(--num)}
+html[data-theme=miyasui] table.jun tr.c1 td:first-child b{border-color:var(--accent);background:var(--accent);color:var(--accent-fg)}
+html[data-theme=miyasui] table.jun td:nth-child(2){font-size:1.25rem;line-height:1.35;text-wrap:balance;word-break:normal}
+html[data-theme=miyasui] table.jun th:last-child{width:120px}
+html[data-theme=miyasui] table.jun td.v{width:auto;padding-left:4px;font:700 1.75rem/1.25 var(--num)}
+html[data-theme=miyasui] table.han thead th{padding:8px 8px 8px 2px;color:var(--fg);vertical-align:bottom;line-height:1.35;text-wrap:balance;word-break:normal}
+html[data-theme=miyasui] table.han tbody th{padding:8px 4px;border-bottom:1px solid var(--line);color:var(--fg);font:700 1.25rem/1.3 var(--num)}
+html[data-theme=miyasui] table.han td{padding:8px 8px 8px 2px}
+html[data-theme=miyasui] table.han td b{font-size:1rem;font-weight:400;line-height:1.6}
+html[data-theme=miyasui] table.han td b.c1{width:max-content;margin-left:auto;padding:0 8px;border-radius:6px;background:var(--accent);color:var(--accent-fg);font-weight:700}
+html[data-theme=miyasui] table.han td span{font:700 1.125rem/1.5 var(--num);font-variant-numeric:tabular-nums}
+@media (max-width:380px){html[data-theme=miyasui] table.han thead th:not(:first-child),html[data-theme=miyasui] table.han td{padding-left:0;padding-right:5px}}
+html[data-theme=miyasui] td.neg,html[data-theme=miyasui] .neg{color:var(--ng)}
+
+/* ---- トップ ---- */
+html[data-theme=miyasui] .livego{margin:12px 0;padding:13px 16px;border-radius:10px;box-shadow:none}
+html[data-theme=miyasui] .livego .big{font-size:1.375rem;line-height:1.4}
+html[data-theme=miyasui] .livego .sub{font-size:1rem;line-height:1.5}
+html[data-theme=miyasui] .info .k{width:2.6em;color:var(--muted)}
+html[data-theme=miyasui] .result{border:2px solid var(--accent);background:var(--card)}
+html[data-theme=miyasui] .result .lab,html[data-theme=miyasui] .next .lab{font-size:1rem}
+html[data-theme=miyasui] .result .win{font-size:1.75rem;line-height:1.35}
+html[data-theme=miyasui] table.rk tr.grp th{border-bottom:2px solid var(--fg);font-size:1rem}
+html[data-theme=miyasui] table.rk td{padding:11px 8px;font-size:1.25rem;font-weight:700;vertical-align:middle;text-wrap:balance;word-break:normal}
+html[data-theme=miyasui] table.rk td.v{font:700 1.625rem/1.2 var(--num)}
+html[data-theme=miyasui] table.rk col.c1{width:52px}
+html[data-theme=miyasui] table.rk col.c3{width:112px}
+@media (max-width:380px){
+html[data-theme=miyasui] .result{padding:12px}
+html[data-theme=miyasui] table.rk td{padding:11px 5px;font-size:1.125rem}
+html[data-theme=miyasui] table.rk td.v{font-size:1.5rem}
+html[data-theme=miyasui] table.rk col.c1{width:44px}
+html[data-theme=miyasui] table.rk col.c3{width:100px}
+}
+html[data-theme=miyasui] table.tres td.n{font-family:var(--num)}
+html[data-theme=miyasui] table.tres td:first-child{text-wrap:balance;word-break:normal}
+html[data-theme=miyasui] table.tres .n{width:68px}
+html[data-theme=miyasui] table.tres .r{width:44px}
+
+/* ---- 点数入力: 名前と着順を左、点数の欄を右に置き、4人が1画面に入る高さにする ---- */
+html[data-theme=miyasui] #entry{scroll-margin-top:12px}
+html[data-theme=miyasui] #entry .card{display:flex;flex-direction:column}
+/* 半荘を選ぶ欄は、見出しを左に置いて1行にする（1卓だけの会） */
+html[data-theme=miyasui] #qrow.one>div:first-child{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:10px}
+html[data-theme=miyasui] #qrow.one label{margin:0}
+/* 説明の文は、送るボタンの下へ（毎回読む所ではない） */
+html[data-theme=miyasui] #entry #qhow,html[data-theme=miyasui] #entry #qhint{order:3}
+html[data-theme=miyasui] #entry .card>.tools{order:2}
+html[data-theme=miyasui] #entry #qhow{margin-top:10px;padding-top:10px;border-top:1px solid var(--line)}
+html[data-theme=miyasui] label{font-size:1.0625rem}
+html[data-theme=miyasui] #entry label:first-child{margin-top:0}
+html[data-theme=miyasui] .qdone{background:var(--soft);border-color:var(--accent);color:var(--fg);font-size:1.0625rem;line-height:1.5}
+html[data-theme=miyasui] .qdone.next{background:var(--card2);border-color:var(--line)}
+html[data-theme=miyasui] .seat.nw{grid-template-columns:minmax(0,1fr) 192px;grid-template-areas:"sel in" "pt in";grid-template-rows:auto minmax(1.5em,auto);gap:0 8px;padding:8px 0}
+html[data-theme=miyasui] .seat .nm{align-self:end;font-size:1.25rem;line-height:1.3}
+html[data-theme=miyasui] .seat .pt{align-self:start;text-align:left;font-size:1.0625rem;line-height:1.5;white-space:nowrap}
+/* 順位とポイントがまだ出ていない間は、名前を欄の高さの真ん中に置く */
+html[data-theme=miyasui] .seat.nw:has(.pt:empty){grid-template-rows:1fr 0}
+html[data-theme=miyasui] .seat.nw:has(.pt:empty) .nm{align-self:center}
+html[data-theme=miyasui] .seat .in{position:relative;gap:6px}
+html[data-theme=miyasui] .seat .sign{width:52px;height:56px;padding:0;border:1px solid var(--field);border-radius:8px;background:#fff;font-size:1.5rem}
+html[data-theme=miyasui] .seat .sign.on{border-color:var(--ng);background:var(--ng);color:#fff}
+html[data-theme=miyasui] .seat .in input{height:56px;padding:0 42px 0 6px;font:700 1.75rem/52px var(--num);font-variant-numeric:tabular-nums}
+/* パソコンの上下の小さいボタンを消す（数字が「00」から離れて、桁を読みにくくなる） */
+html[data-theme=miyasui] #seats input[type=number]{appearance:textfield;-moz-appearance:textfield}
+html[data-theme=miyasui] #seats input[type=number]::-webkit-inner-spin-button,html[data-theme=miyasui] #seats input[type=number]::-webkit-outer-spin-button{appearance:none;-webkit-appearance:none;margin:0}
+html[data-theme=miyasui] .seat .in input::placeholder{color:#5d6872;font-size:1.0625rem;font-weight:400;opacity:1}
+html[data-theme=miyasui] .seat .in span{position:absolute;right:11px;top:50%;transform:translateY(-50%);color:var(--muted);font:700 1.25rem/1 var(--num);pointer-events:none}
+html[data-theme=miyasui] .seat .in:has(.sign.on) input{border-color:var(--ng);color:var(--ng)}
+/* 合計から自動で入った欄。色だけでなく、枠を点線にする */
+html[data-theme=miyasui] .seat input.auto{border-style:dashed;border-color:var(--accent);background:var(--soft);color:var(--accent)}
+/* 狭い画面でも、6文字の名前を1行に収める */
+@media (max-width:380px){
+html[data-theme=miyasui] #entry .card{padding:12px}
+html[data-theme=miyasui] .seat.nw{grid-template-columns:minmax(0,1fr) 180px}
+html[data-theme=miyasui] .seat.nw .nm{font-size:1.125rem}
+html[data-theme=miyasui] .seat.nw .sign{width:48px}
+}
+html[data-theme=miyasui] #entry .sum{align-items:baseline;gap:8px;padding:10px 0 2px;font-size:1.0625rem}
+/* 狭い画面では「合計」の後ろで折り返す（数字の途中や「はず」の前で折らない） */
+html[data-theme=miyasui] #qsumlab{min-width:0;font-size:1rem;word-break:keep-all;overflow-wrap:anywhere;text-spacing-trim:trim-start}
+html[data-theme=miyasui] #qsum{white-space:nowrap;font:700 1.5rem/1.2 var(--num);font-variant-numeric:tabular-nums}
+html[data-theme=miyasui] #qsum.ok{color:var(--ok)}
+html[data-theme=miyasui] #qsum.ok::before{content:"✓ "}
+html[data-theme=miyasui] #qwarn{font-weight:700;color:var(--ng)}
+html[data-theme=miyasui] .status{margin:8px 0}
+html[data-theme=miyasui] .status span{border-radius:6px;font-size:1rem}
+html[data-theme=miyasui] .status span.done{border-color:var(--accent);background:var(--card);color:var(--fg)}
+html[data-theme=miyasui] #tbl th,html[data-theme=miyasui] #tbl td{padding:10px}
+html[data-theme=miyasui] #tbl tr>.nm.nm{position:static;box-shadow:none;background:var(--card)}
+html[data-theme=miyasui] #tbl td:first-child{font:700 1.375rem/1.2 var(--num);text-align:center}
+html[data-theme=miyasui] #tbl th:first-child{text-align:center}
+html[data-theme=miyasui] #tbl td.nm{font-size:1.25rem;font-weight:700;white-space:normal;overflow-wrap:anywhere}
+html[data-theme=miyasui] #tbl td:nth-child(3){font:700 1.625rem/1.2 var(--num);font-variant-numeric:tabular-nums}
+
+html[data-theme=miyasui] #results th,html[data-theme=miyasui] #results td{padding:8px 6px}
+html[data-theme=miyasui] #results th{white-space:nowrap}
+html[data-theme=miyasui] #results td.l{white-space:normal;overflow-wrap:anywhere}
+@media (max-width:340px){html[data-theme=miyasui] #results th,html[data-theme=miyasui] #results td{padding:8px 3px}}
+
+/* 写真で入れる */
+html[data-theme=miyasui] #shashin{margin:12px 0 2px;padding:12px;border-radius:10px;background:var(--card2)}
+html[data-theme=miyasui] #shashin .sh{margin-bottom:8px;font-size:1.0625rem;text-wrap:balance}
+html[data-theme=miyasui] #shashin .sb button{min-height:56px;font-weight:700}
+html[data-theme=miyasui] #shashin .ss{font-size:1rem}
+html[data-theme=miyasui] #shashin details{margin:4px 0 -8px;padding:0;border:0;background:none;font-size:1rem}
+html[data-theme=miyasui] #shashin summary{margin:0;padding:0}
+html[data-theme=miyasui] #shashin details ul{margin:0 0 12px}
+html[data-theme=miyasui] #shashin .sg>div{padding:7px 8px}
+html[data-theme=miyasui] #shashin .sg b{font:700 1.375rem/1.35 var(--num);font-variant-numeric:tabular-nums}
+html[data-theme=miyasui] #shashin .sg .g-self b{font-size:1.625rem}
+html[data-theme=miyasui] #shashin .sg .now{padding:5px 6px;background:var(--soft)}
+html[data-theme=miyasui] #shashin .sc button{min-height:56px;font-size:1.125rem}
+
+/* ---- 個人成績 ---- */
+html[data-theme=miyasui] .pick .ord{font-size:1rem}
+html[data-theme=miyasui] .sum .who{font-size:1.5rem}
+html[data-theme=miyasui] .tile{padding:10px 6px;border:1px solid var(--line);background:var(--card)}
+html[data-theme=miyasui] .tile .tl,html[data-theme=miyasui] .tile .tf,html[data-theme=miyasui] .tile.rk .tl{font-size:1rem;line-height:1.4}
+html[data-theme=miyasui] .tile .tv{font:700 1.75rem/1.25 var(--num);font-variant-numeric:tabular-nums;color:var(--fg)}
+html[data-theme=miyasui] .tile .tv.neg{color:var(--ng)}
+html[data-theme=miyasui] .tile .tv small{font-size:1rem}
+html[data-theme=miyasui] .tile.rk .tv{font-size:3rem;line-height:1.15;color:var(--accent)}
+html[data-theme=miyasui] .chips .cl{font-size:1rem}
+html[data-theme=miyasui] .chip{border-width:1px;border-color:var(--field);background:var(--card);color:var(--fg);font-size:1.125rem;line-height:1.8}
+html[data-theme=miyasui] .chip.c1{border-color:var(--accent);background:var(--accent);color:var(--accent-fg)}
+html[data-theme=miyasui] .chart .cn,html[data-theme=miyasui] .cv .tip{font-size:1rem}
+html[data-theme=miyasui] .chart .ct{font-size:1.0625rem}
+html[data-theme=miyasui] .cv .tk{font-size:16px}
+html[data-theme=miyasui] .cv .dl{font-size:17px}
+html[data-theme=miyasui] .cv .ln{stroke-width:3}
+html[data-theme=miyasui] .flow .box{border-radius:10px;padding:10px 12px}
+html[data-theme=miyasui] .flow .lb{font-size:1.0625rem}
+html[data-theme=miyasui] .flow .tm,html[data-theme=miyasui] .flow .mt,html[data-theme=miyasui] .flow .tb,html[data-theme=miyasui] .flow .cum,html[data-theme=miyasui] .flow .nx,html[data-theme=miyasui] .flow .cr .cl,html[data-theme=miyasui] .flow .cr .tie{font-size:1rem}
+html[data-theme=miyasui] .flow .res{align-items:center;gap:4px 14px}
+html[data-theme=miyasui] .flow .res .raw{font-size:1.0625rem}
+html[data-theme=miyasui] .flow .res .pt{font:700 1.375rem/1.4 var(--num);font-variant-numeric:tabular-nums}
+html[data-theme=miyasui] .flow .cr .big{color:var(--fg)}
+html[data-theme=miyasui] .flow .mv.up{color:var(--ok)}
+html[data-theme=miyasui] .flow li.now .dot{box-shadow:none}
+
+/* ---- オーラス ---- */
+/* 説明の文は、点棒の欄の下へ */
+html[data-theme=miyasui] #main:has(>#seats){display:flex;flex-direction:column}
+html[data-theme=miyasui] #main>#how{order:1}
+html[data-theme=miyasui] #main>#how~*:not(#seats){order:2}
+html[data-theme=miyasui] .seat.t{grid-template-columns:minmax(0,1fr) 196px;gap:4px 8px;padding:9px 0}
+/* 幅370以上は、6文字の名前を1行に収めて、「親」の印を次の行へ送る。それより狭ければ、印と一緒に2行に折る */
+html[data-theme=miyasui] .seat.t .tn{font-size:1.25rem;line-height:1.35;text-wrap:balance}
+@media (min-width:370px){html[data-theme=miyasui] .seat.t .tn{display:flex;flex-wrap:wrap;align-items:center;gap:2px 6px}html[data-theme=miyasui] .seat.t .tn .tag{margin:0}}
+@media (max-width:388px){html[data-theme=miyasui] .seat.t .tn{font-size:1.125rem}}
+@media (max-width:340px){html[data-theme=miyasui] .seat.t .tn{font-size:1rem}}
+/* 本場と供託は、ボタンの位置を縦にそろえる */
+html[data-theme=miyasui] .steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr));gap:10px 28px}
+html[data-theme=miyasui] .stp .lab{flex:1 1 0;min-width:0;word-break:keep-all;overflow-wrap:anywhere}
+html[data-theme=miyasui] .numl{gap:0 6px}
+/* 自動で入った印は、欄の下の行に出す（名前の幅を取らない） */
+html[data-theme=miyasui] .seat.t .autol{flex-basis:100%;padding-right:43px;text-align:right}
+html[data-theme=miyasui] .numl .lab,html[data-theme=miyasui] .numl .autol,html[data-theme=miyasui] .tag,html[data-theme=miyasui] .now,html[data-theme=miyasui] .onote,html[data-theme=miyasui] .wind .ie,html[data-theme=miyasui] .wind .oya{font-size:1rem}
+html[data-theme=miyasui] .numl .sign{width:48px;height:56px;padding:0;border:1px solid var(--field);background:#fff;font-size:1.5rem}
+html[data-theme=miyasui] .numl .sign[aria-pressed=true]{border-color:var(--ng);background:var(--ng);color:#fff}
+html[data-theme=miyasui] .seat .numl input{width:98px;height:56px;padding:0 8px;font:700 1.75rem/52px var(--num);font-variant-numeric:tabular-nums}
+html[data-theme=miyasui] .seat .numl input::placeholder{font-size:1.0625rem;font-weight:400;color:#5d6872;opacity:1}
+html[data-theme=miyasui] .seat .numl input.auto{border-style:dashed;border-color:var(--accent);background:var(--soft)}
+html[data-theme=miyasui] .seat .numl input.auto::placeholder{font:700 1.75rem/52px var(--num);color:var(--accent)}
+html[data-theme=miyasui] .seat .numl .sign[aria-pressed=true]+input{border-color:var(--ng);color:var(--ng)}
+html[data-theme=miyasui] .oyas button,html[data-theme=miyasui] .seg button,html[data-theme=miyasui] .stp button{border:1px solid var(--field);background:#fff;color:var(--fg);font-size:1.125rem}
+html[data-theme=miyasui] .oyas button{min-height:56px}
+html[data-theme=miyasui] .oyas button small,html[data-theme=miyasui] .seg button small{font-size:1rem}
+html[data-theme=miyasui] .oyas button[aria-pressed=true],html[data-theme=miyasui] .seg button[aria-pressed=true]{border-color:var(--accent);background:var(--accent);color:var(--accent-fg)}
+html[data-theme=miyasui] .stp button{min-width:52px;min-height:52px;font-size:1.5rem}
+html[data-theme=miyasui] .stp output{font:700 1.75rem/1.2 var(--num)}
+html[data-theme=miyasui] .card.res{border-left:1px solid var(--line)}
+html[data-theme=miyasui] .res .who{font-size:1.25rem}
+html[data-theme=miyasui] .tag{background:var(--card2);color:var(--fg);border:1px solid var(--field)}
+html[data-theme=miyasui] .tag.oya,html[data-theme=miyasui] .tag.r1{border-color:var(--accent);background:var(--accent);color:var(--accent-fg)}
+html[data-theme=miyasui] .ways li{padding:9px 0;border-top:1px solid var(--line)}
+html[data-theme=miyasui] .ways .need{font-size:1.1875rem}
+/* 「3翻50符・4翻から」を、数と翻の間で折らない */
+html[data-theme=miyasui] .ways .small{word-break:keep-all;overflow-wrap:anywhere}
+html[data-theme=miyasui] #main>.tools button{min-height:48px;font-size:1.0625rem}
+
+/* ---- ルール・早見表 ---- */
+html[data-theme=miyasui] details.ch>summary{min-height:56px;padding:8px 14px;border:1px solid var(--field);border-radius:10px;background:var(--card);color:var(--fg);box-shadow:none}
+html[data-theme=miyasui] details.ch>summary::before{content:""}
+html[data-theme=miyasui] details.ch[open]>summary{border-color:var(--accent);background:var(--accent);color:var(--accent-fg)}
+html[data-theme=miyasui] details.ch[open]>summary::before{border-color:var(--accent-fg)}
+html[data-theme=miyasui] details.ch>summary h2{font-size:1.125rem}
+html[data-theme=miyasui] nav.toc{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:6px;padding:12px}
+html[data-theme=miyasui] nav.toc a{display:flex;align-items:center;min-height:48px;margin:0;padding:4px 10px;border-color:var(--field);border-radius:8px;background:#fff;font-size:1rem;line-height:1.35;text-wrap:balance}
+/* 2列の表は、狭い画面では「見出し→その下に説明」の形にする（右の列が細長くならない） */
+@media (max-width:560px){
+html[data-theme=miyasui] #content table:has(thead th:nth-child(2):last-child):not(.how,.sc,.pt) :is(tbody,tr,td){display:block}
+html[data-theme=miyasui] #content table:has(thead th:nth-child(2):last-child):not(.how,.sc,.pt) thead{display:none}
+html[data-theme=miyasui] #content table:has(thead th:nth-child(2):last-child):not(.how,.sc,.pt) td:first-child{padding:10px 12px 0;border:0;font-weight:700;white-space:normal}
+html[data-theme=miyasui] #content table:has(thead th:nth-child(2):last-child):not(.how,.sc,.pt) td:last-child{padding:0 12px 10px;border-left:0}
+}
+html[data-theme=miyasui] .other,html[data-theme=miyasui] .lead{border-width:1px;border-color:var(--line);background:var(--card)}
+html[data-theme=miyasui] .other a{min-height:48px;border-width:1px;border-radius:8px}
+html[data-theme=miyasui] .halu,html[data-theme=miyasui] .san,html[data-theme=miyasui] .qhit .qsec{font-size:1rem}
+html[data-theme=miyasui] table.pt,html[data-theme=miyasui] table.sc,html[data-theme=miyasui] table.how{font-size:1rem}
+html[data-theme=miyasui] table.pt th small,html[data-theme=miyasui] table.pt .ts,html[data-theme=miyasui] table.pt td.man small,html[data-theme=miyasui] table.sc th small,html[data-theme=miyasui] table.how th small{font-size:1rem}
+html[data-theme=miyasui] table.pt td b,html[data-theme=miyasui] table.sc td b{font:700 1.125rem/1.4 var(--num);font-variant-numeric:tabular-nums}
+html[data-theme=miyasui] table.pt td.na,html[data-theme=miyasui] table.sc td.na{color:var(--muted)}
+html[data-theme=miyasui] table.sc th,html[data-theme=miyasui] table.sc td{padding:8px 4px}
+html[data-theme=miyasui] table.how th,html[data-theme=miyasui] table.how td{padding:9px 6px}
+/* 狭い画面で、点数の表を横に動かさずに読めるように、見出しの小さい字と「子/親」を折ってよいことにする */
+html[data-theme=miyasui] table.how th small,html[data-theme=miyasui] table.how td:first-child{white-space:normal;word-break:keep-all}
+html[data-theme=miyasui] table.pt{table-layout:fixed}
+html[data-theme=miyasui] table.pt th:first-child{width:3.7em}
+html[data-theme=miyasui] table.pt th small{white-space:normal;text-wrap:balance}
+html[data-theme=miyasui] table.pt .ts{white-space:normal}
+@media (max-width:380px){html[data-theme=miyasui] table.pt th,html[data-theme=miyasui] table.pt td{padding:7px 2px}html[data-theme=miyasui] table.pt td.man{padding:7px 0}}
+@media (max-width:359px){
+html[data-theme=miyasui] #content table:not(.pt,.sc,.how) :is(th,td){white-space:normal;padding:8px 5px}
+html[data-theme=miyasui] table.pt td b{font-size:1rem}
+html[data-theme=miyasui] table.pt td.man small{white-space:normal}
+html[data-theme=miyasui] table.how td:first-child{word-break:normal}
+}
+html[data-theme=miyasui] table.sc th:first-child small{white-space:normal;text-wrap:balance}
+html[data-theme=miyasui] .cres{background:var(--soft);border-color:var(--accent);font-size:1.0625rem;line-height:1.6}
+html[data-theme=miyasui] .cres b{font:700 1.75rem/1.4 var(--num);color:var(--fg)}
+html[data-theme=miyasui] .qbox{border-width:1px;border-color:var(--field)}
+html[data-theme=miyasui] .qrow button,html[data-theme=miyasui] .qex button,html[data-theme=miyasui] .qgo{min-height:48px;border-radius:8px;font-size:1rem}
+
+/* ---- 320pxより狭い幅。スマホの「表示を大きくする」・ブラウザのページの拡大を使うと、この幅になる ---- */
+/* 名前を上、欄を下に積む。点数とポイントの数字は、途中で折らない */
+@media (max-width:319px){
+html[data-theme=miyasui] table.jun th,html[data-theme=miyasui] table.jun td{padding-left:4px;padding-right:4px}
+html[data-theme=miyasui] table.jun th:first-child,html[data-theme=miyasui] table.jun td:first-child{width:46px}
+html[data-theme=miyasui] table.jun th:last-child{width:92px}
+html[data-theme=miyasui] table.jun td.v{padding-left:0;font-size:1.5rem}
+html[data-theme=miyasui] table.han{min-width:222px}
+html[data-theme=miyasui] table.han th:first-child{width:34px}
+html[data-theme=miyasui] table.han thead th:nth-child(n),html[data-theme=miyasui] table.han tbody th,html[data-theme=miyasui] table.han td{padding-left:0;padding-right:2px}
+html[data-theme=miyasui] table.han td span{font-size:1rem;white-space:nowrap}
+html[data-theme=miyasui] table.han td b.c1{padding:0 5px}
+html[data-theme=miyasui] table.rk col.c1{width:40px}
+html[data-theme=miyasui] table.rk col.c3{width:86px}
+html[data-theme=miyasui] table.rk td.v{font-size:1.375rem}
+html[data-theme=miyasui] #tbl :is(th,td),html[data-theme=miyasui] .tw table:not(.jun,.han,.rk,.pt,.sc,.how) :is(th,td){padding-left:3px;padding-right:3px}
+html[data-theme=miyasui] #results th:first-child{white-space:normal;word-break:normal;text-wrap:balance}
+html[data-theme=miyasui] table.tres td{font-size:1rem}
+html[data-theme=miyasui] table.tres .n{width:59px}
+html[data-theme=miyasui] table.tres .r{width:38px}
+html[data-theme=miyasui] .seat.nw{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"sel pt" "in in";gap:4px 10px}
+html[data-theme=miyasui] .seat.nw,html[data-theme=miyasui] .seat.nw:has(.pt:empty){grid-template-rows:auto auto}
+html[data-theme=miyasui] .seat .pt{align-self:end;text-align:right}
+html[data-theme=miyasui] #shashin .sh{word-break:keep-all;overflow-wrap:anywhere}
+html[data-theme=miyasui] #qsend{text-wrap:balance}
+html[data-theme=miyasui] #updated{word-break:keep-all;overflow-wrap:anywhere}
+html[data-theme=miyasui] .tile .tv{font-size:1.375rem}
+html[data-theme=miyasui] .seat.t{grid-template-columns:minmax(0,1fr)}
+html[data-theme=miyasui] .seat.t .tn{display:block;font-size:1.25rem}
+html[data-theme=miyasui] .seat.t .tn .tag{margin-left:6px}
+html[data-theme=miyasui] .seat .numl input{flex:1 1 98px;min-width:0}
+html[data-theme=miyasui] .stp{flex-wrap:wrap}
+html[data-theme=miyasui] .stp .lab{flex-basis:100%}
+}

@@ -197,7 +197,9 @@ TOPB.addEventListener('click', e => { e.preventDefault(); scrollTo(0, 0); });
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const fmt = n => (n === null || n === undefined) ? '' : n.toLocaleString('ja-JP');
 // ポイントは 0.1 単位の整数で持ち、表示で小数1桁にする
-const fpt = n => (n === null || n === undefined) ? '' : (n > 0 ? '+' : n < 0 ? '−' : '') + (Math.abs(n) / 10).toLocaleString('ja-JP', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+// マイナスのポイントの印。taikai.json の sankaku が true の会は ▲（色を見分けにくい人にも、形で分かる）。点棒の「−」は変えない。トップ・点数入力・個人成績・オーラスで同じ
+const minus = () => CFG && CFG.sankaku === true ? '▲' : '−';
+const fpt = n => (n === null || n === undefined) ? '' : (n > 0 ? '+' : n < 0 ? minus() : '') + (Math.abs(n) / 10).toLocaleString('ja-JP', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 
 // 会の色・デザインとホーム画面の名前（taikai.json の color・theme・short）。色はページの --accent とブラウザの帯の色に使う
 function applyTheme(c) {
@@ -213,7 +215,8 @@ function applyTheme(c) {
     let l = document.getElementById('theme');
     if (!l) { l = document.createElement('link'); l.id = 'theme'; l.rel = 'stylesheet'; document.head.appendChild(l); }
     if (l.getAttribute('href') !== href) l.setAttribute('href', href);
-    root.setAttribute('data-theme', th); l.onload = bar; bar();
+    // グラフは字の大きさ（--cfs）を CSS から読むので、描いた後に CSS が届いたら描き直す
+    root.setAttribute('data-theme', th); l.onload = () => { bar(); if (CH) renderCharts(CH.p, CH.ss); }; bar();
   }
   let t = document.querySelector('meta[name="apple-mobile-web-app-title"]');
   if (!t) { t = document.createElement('meta'); t.name = 'apple-mobile-web-app-title'; document.head.appendChild(t); }
@@ -684,8 +687,9 @@ let CH = null;
 const CH_H = 196;
 // 文字の幅の見積もり（数字は字の大きさの0.6、＋−は0.75、ほかは1字ぶん）
 const txtW = (s, fs) => [...String(s)].reduce((a, ch) => a + (/[0-9.,]/.test(ch) ? .6 : /[+\-−]/.test(ch) ? .75 : 1) * fs, 0);
-// 順位の目盛り。1位・MODE の倍数（5区切りくらい）・いちばん下・決勝卓の境目
+// 順位の目盛り。1位・MODE の倍数（5区切りくらい）・いちばん下・決勝卓の境目。1卓だけの会（6人まで）は、全部の順位
 function rankTicks(n, k) {
+  if (n <= 6) return Array.from({ length: n }, (_, i) => i + 1);
   const m = MODE * Math.max(1, Math.ceil(n / MODE / 5)), t = [1];
   for (let v = m; v <= n; v += m) t.push(v);
   const l = t[t.length - 1];
@@ -703,13 +707,14 @@ function ptTicks(lo, hi) {
   for (let v = Math.floor(lo / step) * step; v <= Math.ceil(hi / step) * step + 1e-9; v += step) out.push(Math.round(v));
   return out;
 }
-const ptTick = v => (v > 0 ? '+' : v < 0 ? '−' : '') + (Math.abs(v) / 10).toLocaleString('ja-JP', { maximumFractionDigits: 1 });
+const ptTick = v => (v > 0 ? '+' : v < 0 ? minus() : '') + (Math.abs(v) / 10).toLocaleString('ja-JP', { maximumFractionDigits: 1 });
 // グラフ1つを描く。o = { n 横の枠の数, xl 枠の名前, top/bot 上端と下端の値, ticks [{v, t}], band [上, 下], zero 0の線を濃く,
 // pts [{i 枠, v 値, s1/s2/s3 触ったときの3行, dash 前の点から破線}], lab 数字を出す点の番号, fmt 点の上の数字, aria 読み上げの文 }
 function drawChart(cv, o) {
   const W = cv.clientWidth;
   if (!W) return;
-  const fs = 13, H = CH_H, M = { t: 30, r: 12, b: 28, l: Math.ceil(Math.max(txtW('半荘', fs), ...o.ticks.map(k => txtW(k.t, fs)))) + 10 };
+  // 目盛りの字の大きさは CSS の --cfs（なければ13px）、点の上の数字はそれより1px大きく（CSS の .tk・.dl とそろえる）
+  const fs = parseFloat(getComputedStyle(cv).getPropertyValue('--cfs')) || 13, H = CH_H, M = { t: 30, r: 12, b: 28 + Math.round((fs - 13) * 2.5), l: Math.ceil(Math.max(txtW('半荘', fs), ...o.ticks.map(k => txtW(k.t, fs)))) + 10 };
   const w = W - M.l - M.r, h = H - M.t - M.b, P = o.pts;
   const X = i => M.l + w * (i + 0.5) / o.n, Y = v => M.t + (v - o.top) / (o.bot - o.top) * h, f = v => v.toFixed(1);
   let g = '';
@@ -725,7 +730,7 @@ function drawChart(cv, o) {
   // 点の上の数字。前の点より上がった（同じ）点は上、下がった点は下。はみ出す・重なるときは反対側
   const boxes = [];
   o.lab.forEach(k => {
-    const q = P[k], t = o.fmt(q), tw = txtW(t, 14), x0 = X(q.i), y0 = Y(q.v), pv = P[k - 1];
+    const q = P[k], t = o.fmt(q), tw = txtW(t, fs + 1), x0 = X(q.i), y0 = Y(q.v), pv = P[k - 1];
     const place = up => {
       const y = up ? y0 - 12 : y0 + 22;
       if (up ? y - 13 < 0 : y > M.t + h + 2) return null;

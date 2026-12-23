@@ -60,7 +60,7 @@
     '撮った後にこの画面が最初に戻ったときは、いつものカメラで撮ってから「写真を選ぶ」を押します。',
     '写真はこの端末の中だけで読みます。どこにも送りません。'].forEach(t => how.lastChild.appendChild(el('li', '', t)));
   note.setAttribute('aria-live', 'polite'); note.hidden = true;
-  box.append(el('p', 'sh', '写真で入れる（手元の表示を撮ると、4人分の点数が入ります）'), pick, f1, f2, how, note, res);
+  box.append(el('p', 'sh', '写真で入れる（卓の点数を撮る）'), pick, f1, f2, how, note, res);
   $('seats').before(box);
 
   const say2 = (t, ok) => { note.textContent = t; note.className = 'sn ' + (ok ? 'ok' : 'ng'); note.hidden = !t; };

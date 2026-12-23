@@ -144,6 +144,21 @@ table.pre td.gm b,table.pre td.gm span{display:block}
 table.pre td.gm b.c1{color:var(--accent)}
 table.pre td.gm span{font-size:.85rem}
 table.pre td.gm span.neg{color:var(--ng)}
+/* 数を決めない会（jiyu）の順位の表（1人1行・合計を大きく）と、半荘ごとの表（人が横・半荘が縦）。点数入力ページの table.han と同じ形 */
+table.jun th,table.jun td{width:auto;vertical-align:middle}
+table.jun th:first-child,table.jun td:first-child{width:3.4em;white-space:nowrap;text-align:center}
+table.jun td:first-child b{font-size:1.5rem}
+table.jun td:nth-child(2){font-weight:700}
+table.jun td .small{display:block;font-weight:400}
+table.jun th:last-child,table.jun td.v{width:7em;text-align:right;white-space:nowrap}
+table.jun td.v{font-size:1.5rem;font-weight:700;font-variant-numeric:tabular-nums}
+table.han{table-layout:fixed}
+table.han th,table.han td{width:auto;text-align:right;vertical-align:middle;white-space:normal;font-variant-numeric:tabular-nums}
+table.han thead th{overflow-wrap:anywhere;text-wrap:balance}
+table.han th:first-child{width:3.2em;text-align:center;white-space:nowrap}
+table.han td b,table.han td span{display:block;line-height:1.5}
+table.han td b.c1{color:var(--accent)}
+table.han td span.neg{color:var(--ng)}
 /* 「いまの順位」の表は、このページの本題なので、半荘ごとのポイントも14px以上にする */
 #jirank table.pre td.gm span{font-size:.9rem}
 /* 全部の半荘が確定した回は、切り替えボタンをトップと個人成績だけにする（navShow） */
@@ -181,9 +196,10 @@ table.pre td.gm span.neg{color:var(--ng)}
   <details id="pfold" hidden><summary id="psum">予選の成績（半荘ごとの着順とpt）</summary><div id="pbox"></div></details>
   <div id="remade" class="hint warn" hidden></div>
   <div id="jibox" hidden>
-  <a class="livego" id="jigo" hidden></a>
   <h2 id="jih">いまの順位</h2>
   <div id="jirank"></div>
+  <a class="livego" id="jigo" hidden></a>
+  <div id="jihan"></div>
   </div>
   <div class="next" id="next" hidden></div>
   <div class="card" id="info" hidden>
@@ -382,14 +398,32 @@ function renderJiyu(end) {
   if (!on) return;
   const cs = cols(), n = nextRound(), a = $('jigo');
   a.hidden = DATA_ST !== 'ok' || !n;
-  a.href = 'score/' + (G !== 'halu' ? '?g=' + encodeURIComponent(G) : '');
+  a.href = 'score/' + (G !== 'halu' ? '?g=' + encodeURIComponent(G) : '') + '#entry';   // 点数の欄へじかに飛ぶ
   a.innerHTML = '<span class="big"><span class="w">' + n + '半荘目の</span><span class="w">点数を入れる →</span></span><span class="sub"><span class="w">半荘が終わるたびに、</span><span class="w">1人が' + MODE + '人分を送ります。</span></span>';
   $('jih').textContent = 'いまの順位' + (cs.length ? '（' + cs.length + '半荘）' : '');
-  $('jirank').innerHTML = cs.length ? prelimHtml() : '<p class="small">' + (DATA_ST === 'wait' ? '点数を読み込んでいます…' : DATA_ST === 'ng' ? '点数を読めませんでした（通信）。少し待ってから「最新に更新」を押してください。' : 'まだ点数が入っていません。1半荘目の点数が入ると、ここに順位が出ます。') + '</p>';
-  // 「最新に更新」は、自分の卓の欄を出さないので、順位の下に置く
-  box.appendChild($('metools'));
-  // 日時と場所は、点数が入るまでは上、入ったら順位の下
-  if (cs.length) box.after($('info')); else box.before($('info'));
+  $('jihan').innerHTML = cs.length ? '<h2>半荘ごとの着順とポイント</h2>' + jiyuHan() + (cs.length > 1 ? '<p class="small">上が新しい半荘です。</p>' : '') : '';
+  $('jirank').innerHTML = cs.length ? jiyuRank() : '<p class="small">' + (DATA_ST === 'wait' ? '点数を読み込んでいます…' : DATA_ST === 'ng' ? '点数を読めませんでした（通信）。少し待ってから「最新に更新」を押してください。' : 'まだ点数が入っていません。1半荘目の点数が入ると、ここに順位が出ます。') + '</p>';
+  // ボタンは、点数が入るまでは一番上、入ったら順位の下。「最新に更新」は、自分の卓の欄を出さないので、その下に置く
+  const m = $('metools'), rk = $('jirank');
+  if (cs.length) { if (rk.nextElementSibling !== a || a.nextElementSibling !== m) rk.after(a, m); }
+  else if (box.firstElementChild !== a || rk.nextElementSibling !== m) { box.prepend(a); rk.after(m); }
+  // 日時と場所は、点数が入るまでは上、入ったら一番下（半荘ごとの点棒の下）
+  if (cs.length) $('rbox').after($('info')); else box.before($('info'));
+}
+// いまの順位（1人1行）と、半荘ごとの着順とポイント（人が横・半荘が縦・新しい半荘が上）。2026-12-24 主催「人間工学的に見やすい画面」。
+// 半荘を横に並べる表（prelimHtml）は、4半荘目から先が、横に動かさないと見えなかった。4人なら人を横に並べても幅360pxに収まり、半荘が増えても縦に延びるだけになる。
+// 人の並びは名簿の順で動かさない（いつも同じ列に自分の成績がある）。jiyuHan は点数入力ページと同じ（どちらかを直したら、もう片方も直す）
+function jiyuRank() {
+  const rk = prelimStats();
+  return '<div class="tw"><table class="jun"><thead><tr><th>順位</th><th>名前</th><th>合計（pt）</th></tr></thead><tbody>'
+    + rk.map(x => '<tr' + (x.rank === 1 ? ' class="c1"' : '') + '><td><b>' + x.rank + '</b></td><td>' + esc(dn(x.p)) + (x.tie || x.kime ? '<span class="small">' + (x.tie ? '同点' : esc(x.kime)) + '</span>' : '') + '</td><td class="v' + (x.total < 0 ? ' neg' : '') + '">' + esc(fpt(x.total)) + '</td></tr>').join('')
+    + '</tbody></table></div>' + (rk.some(x => x.tie || x.kime) ? '<p class="small">' + tieNote() + '</p>' : '');
+}
+function jiyuHan() {
+  const by = Object.fromEntries(prelimStats().map(x => [x.p, x.by])), ps = Object.keys(by).sort((a, b) => pnum(a) - pnum(b));
+  return '<div class="tw"><table class="han"><thead><tr><th>半荘</th>' + ps.map(p => '<th>' + esc(dn(p)) + '</th>').join('') + '</tr></thead><tbody>'
+    + cols().slice().reverse().map(r => '<tr><th>' + r + '</th>' + ps.map(p => { const b = by[p][r]; return b ? '<td><b' + (b.rank === 1 ? ' class="c1"' : '') + '>' + b.rank + '着</b><span' + (b.pts < 0 ? ' class="neg"' : '') + '>' + esc(fpt(b.pts)) + '</span></td>' : '<td></td>'; }).join('') + '</tr>').join('')
+    + '</tbody></table></div>';
 }
 const rounds = () => (KUMI && KUMI.rounds) ? Object.keys(KUMI.rounds).filter(k => /^\d+$/.test(k)).sort((a, b) => a - b) : [];
 // 抜け番が1つでもあるか（組み合わせ表。くじの前で表が空なら、人数が卓で割り切れないか）。ない回は抜け番の言葉を出さない（2026-11-07 主催）
@@ -605,7 +639,7 @@ function rankOnly(raws, ps, pr) {
   const prk = i => pr[(ps || [])[i]] || 9999;
   return raws.map((v, i) => ({ raw: v, rank: 1 + raws.filter((w, j) => w > v || (w === v && prk(j) < prk(i))).length, pts: null }));
 }
-function cell(tr, text, cls) { const td = document.createElement('td'); td.textContent = text; if (cls) td.className = cls; if (typeof text === 'string' && text.startsWith('−')) td.classList.add('neg'); tr.appendChild(td); return td; }
+function cell(tr, text, cls) { const td = document.createElement('td'); td.textContent = text; if (cls) td.className = cls; if (isNeg(text)) td.classList.add('neg'); tr.appendChild(td); return td; }
 function renderTres(box) {
   const jn = junniOn() ? finalMembers().junni : [], pr = {};
   prelimStats().forEach(x => { pr[x.p] = x.rank; });
@@ -772,7 +806,7 @@ function renderResult() {
   let tb = '', cur = null;
   rows.forEach(x => {
     if (x.how !== cur) { cur = x.how; tb += (tb ? '</tbody>' : '') + '<tbody><tr class="grp"><th colspan="3">' + esc(head(x.how)) + '</th></tr>'; }
-    tb += '<tr><td>' + x.rank + '位' + (x.tie ? '<div class="small">同点</div>' : '') + '</td><td>' + esc(dn(x.p)) + '</td><td class="v' + (String(x.val).startsWith('−') ? ' neg' : '') + '">' + esc(x.val) + '</td></tr>';
+    tb += '<tr><td>' + x.rank + '位' + (x.tie ? '<div class="small">同点</div>' : '') + '</td><td>' + esc(dn(x.p)) + '</td><td class="v' + (isNeg(x.val) ? ' neg' : '') + '">' + esc(x.val) + '</td></tr>';
   });
   // 同じ合計・同じ点棒の人の並べ方（finalRanking の比べ方。使いやすさの総点検の指摘14・2026-11-19。前は結果の画面に書いていなかった）。
   // 決勝が1半荘の会の決勝の卓は席の順で並べるので、ここには書かない
@@ -784,15 +818,17 @@ function renderResult() {
   // トータルの順位と予選の成績（たたむ箱の中だけを書き直す＝人が開け閉めしたものは、読み直しで戻さない）。何か起きても、上の結果は出す
   if (FINALS.length >= 2) { try { $('tbox').innerHTML = totalHtml(); $('tfold').hidden = false; } catch (e) {} }
   $('psum').textContent = FINALS.length ? '予選の成績（半荘ごとの着順とpt）' : '半荘ごとの着順とpt';
-  try { $('pbox').innerHTML = prelimHtml(); $('pfold').hidden = false; } catch (e) {}
+  try { $('pbox').innerHTML = jiyu() ? jiyuHan() : prelimHtml(); $('pfold').hidden = false; } catch (e) {}
 }
+// 合計が同じ人の並べ方の1文
+const tieNote = () => heikin() ? '合計が同じ人は、平均順位が上の人を上にしています。それも同じなら、' + lastName() + 'の低い人です。' : nenrei() ? '合計が同じ人は、年齢が上の人を上にしています。' : '合計が同じ人は、同じ順位の数字で「同点」と出ます。';
 // 予選の成績（半荘ごとの着順とポイント。並びと数は点数入力ページの集計表と同じ）。抜け番の半荘は「抜け」。
 // 半荘の欄は、上に着順（その卓で何着か）、下にポイント（2026-12-19 主催「一戦一戦が何位だったか分かるように結果のページに作って」。前はポイントだけ）
 function prelimHtml() {
-  const rk = prelimStats(), cs = cols(), td = (t, cls) => '<td class="' + [cls || '', t.startsWith('−') ? 'neg' : ''].join(' ').trim() + '">' + esc(t) + '</td>';
+  const rk = prelimStats(), cs = cols(), td = (t, cls) => '<td class="' + [cls || '', isNeg(t) ? 'neg' : ''].join(' ').trim() + '">' + esc(t) + '</td>';
   const gm = b => '<td class="gm"><b' + (b.rank === 1 ? ' class="c1"' : '') + '>' + b.rank + '着</b><span' + (b.pts < 0 ? ' class="neg"' : '') + '>' + esc(fpt(b.pts)) + '</span></td>';
   const notes = ['合計ポイントの順です。' + (cs.length > 1 ? cs[0] + '〜' + cs[cs.length - 1] : cs[0]) + ' は半荘ごとの着順' + (solo() ? '' : '（その卓で何着か）') + 'とポイントです。' + (rk.some(x => cs.some(r => !x.by[r] && restOf(r).includes(x.p))) ? '「抜け」は抜け番（0ポイント）です。' : '')];
-  if (rk.some(x => x.tie || x.kime)) notes.push(heikin() ? '合計が同じ人は、平均順位が上の人を上にしています。それも同じなら、' + lastName() + 'の低い人です。' : nenrei() ? '合計が同じ人は、年齢が上の人を上にしています。' : '合計が同じ人は、同じ順位の数字で「同点」と出ます。');
+  if (rk.some(x => x.tie || x.kime)) notes.push(tieNote());
   return '<div class="tw"><table class="pre"><thead><tr><th>順位</th><th class="nm">名前</th><th>合計</th>' + cs.map(r => '<th>' + r + '</th>').join('') + '</tr></thead><tbody>'
     + rk.map(x => '<tr><td>' + x.rank + '位' + (x.tie ? ' 同点' : x.kime ? ' ' + esc(x.kime) : '') + '</td><td class="nm">' + esc(dn(x.p)) + '</td>' + td(x.n ? fpt(x.total) : '', 'sum')
       + cs.map(r => x.by[r] ? gm(x.by[r]) : td(restOf(r).includes(x.p) ? '抜け' : '')).join('') + '</tr>').join('')
@@ -828,7 +864,7 @@ function autoOpen(id, key, open) { if (FOLD[id] === key) return; FOLD[id] = key;
 // 「最新に更新」の横の時刻。受け口の updated は名簿や生年月日を送っても進むので、点数が1つも入っていない間は出さない。開催日は自動の読み直しも書く
 function renderUpdated() {
   const scored = !!DATA && Object.values(DATA.rounds || {}).some(r => r && Object.keys(r).length);
-  $('updated').textContent = [scored && DATA.updated ? '点数の最終更新 ' + DATA.updated : '', CFG.date === today() ? '2分ごとに読み直します' : ''].filter(Boolean).join('・');
+  $('updated').textContent = [!scored || !DATA.updated ? '' : jiyu() ? tsShort(DATA.updated) + ' 更新' : '点数の最終更新 ' + DATA.updated, CFG.date === today() ? '2分ごとに読み直します' : ''].filter(Boolean).join('・');
 }
 // 自分の半荘ごとの進み具合（受け口の入力済みの卓から）。打つ半荘は自分の卓に点数が入ったら済み、抜け番・お休みの半荘はその半荘の卓がぜんぶ済んだら済み。
 // 名前を選んでいないときと、受け口が読めていない間は null（済みも次も出さない）
@@ -902,7 +938,7 @@ function nextRank(withLine) {
   const K = lineK(), B = withLine && lineShow() && String(CFG.api || '').trim() && !goneList().includes(ME) ? borderFor(rk, ME) : null;
   if (B === null) return [s];
   // 差は符号を付けずに出す（「あと +3.5」より読みやすい）
-  const D = B - x.total, gap = n => fpt(n).replace(/^[+−]/, '');
+  const D = B - x.total, gap = n => fpt(n).replace(/^[+−▲]/, '');
   if (D < 0) return [s, '圏内（' + (K + 1) + '位との差 ' + gap(-D) + '）'];
   if (D === 0) return [s, lineTie(rk, x).startsWith('圏内（') ? '圏内（' + K + '位ラインと同じ合計）' : K + '位ラインと同じ合計'];
   return [s, '圏内まで あと ' + gap(D + 1)];
@@ -977,7 +1013,10 @@ function renderMine() {
 // 計算は score/index.html の umaFor・calcTable・prelimStats・borderFor・lineTie・needRaw と同じ（どちらかを直したら、もう片方も直す）
 const fmt = n => (n === null || n === undefined) ? '' : n.toLocaleString('ja-JP');
 // ポイントは 0.1 単位の整数で持ち、表示で小数1桁にする（浮動小数の誤差を出さない）
-const fpt = n => (n === null || n === undefined) ? '' : (n > 0 ? '+' : n < 0 ? '−' : '') + (Math.abs(n) / 10).toLocaleString('ja-JP', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+// マイナスのポイントの印。taikai.json の sankaku が true の会は ▲（色を見分けにくい人にも、形で分かる）。点棒の「−」は変えない。トップ・点数入力・個人成績・オーラスで同じ
+const minus = () => CFG && CFG.sankaku === true ? '▲' : '−';
+const isNeg = t => /^[−▲]/.test(t);
+const fpt = n => (n === null || n === undefined) ? '' : (n > 0 ? '+' : n < 0 ? minus() : '') + (Math.abs(n) / 10).toLocaleString('ja-JP', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 // 確定した半荘＝大会設定の locked か、受け口の確定（当日の操作。GLOCK）。全部の半荘が確定したかの allFixed は、大会設定の locked だけで見る
 const isLocked = r => LOCKED.includes(String(r)) || GLOCK.includes(String(r));
