@@ -3,11 +3,12 @@
 同じフォルダへ manifest.json とアイコン（icon-512.png・icon-192.png・icon-180.png）を書く。
 theme（会のデザイン）がある会は、開くときの地の色と帯の色を、kai/theme/<名前>.css の --bg に合わせる（アイコンは会の色のまま）。
 アイコンは、会の色の地に白い麻雀牌を置き、牌の字（pai）を描く。字体は Windows の Yu Gothic の太字を読むだけで使う。
+ロゴのある会（g/<会>/logo.png がある会）は牌を描かない。ロゴから作って置いた icon-512.png を元に、icon-192.png・icon-180.png だけを作り直す。
 
 使い方:
   python kai/tools/make_pwa.py            … すべての会（kai/g/*/）を作り直す
   python kai/tools/make_pwa.py halu       … 1つの会だけ"""
-import json, re, sys
+import hashlib, json, re, sys
 from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
 
@@ -64,9 +65,16 @@ def make(gdir):
         raise SystemExit(f"{g}: color は #RRGGBB")
     pai = (cfg.get("pai") or "中")[:1]
     bg = theme_bg(cfg.get("theme"))
-    big = icon(color, pai)
+    src = gdir / "icon-512.png"
+    logo = (gdir / "logo.png").exists()
+    if logo and not src.exists():
+        raise SystemExit(f"{g}: logo.png がある会は、ロゴから作った icon-512.png を先に置く")
+    big = Image.open(src).convert("RGB") if logo else icon(color, pai)
     for name, px in SIZES.items():
-        big.resize((px, px), Image.LANCZOS).save(gdir / name, optimize=True)
+        if not (logo and name == src.name):
+            big.resize((px, px), Image.LANCZOS).save(gdir / name, optimize=True)
+    # 絵が変わると URL も変わるようにする。Android の Chrome 144 以降は、URL が同じなら入れ済みのアイコンを取り直さない
+    v = hashlib.sha256(src.read_bytes()).hexdigest()[:8]
     # 開く先は組み合わせページ。halu は ?g= を付けない（いままでの URL のまま）
     start = "../../" if g == "halu" else f"../../?g={g}"
     man = {
@@ -81,13 +89,13 @@ def make(gdir):
         "background_color": bg or "#f7f7f5",
         "theme_color": bg or color,
         "icons": [
-            {"src": "icon-192.png", "sizes": "192x192", "type": "image/png"},
-            {"src": "icon-512.png", "sizes": "512x512", "type": "image/png"},
-            {"src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"},
+            {"src": f"icon-192.png?v={v}", "sizes": "192x192", "type": "image/png"},
+            {"src": f"icon-512.png?v={v}", "sizes": "512x512", "type": "image/png"},
+            {"src": f"icon-512.png?v={v}", "sizes": "512x512", "type": "image/png", "purpose": "maskable"},
         ],
     }
     (gdir / "manifest.json").write_text(json.dumps(man, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    print(f"OK {g}: manifest.json・{'・'.join(SIZES)}（{man['short_name']}・{color}・{pai}）")
+    print(f"OK {g}: manifest.json・{'・'.join(SIZES)}（{man['short_name']}・{color}・{'ロゴのアイコン' if logo else pai}）")
 
 
 def main():

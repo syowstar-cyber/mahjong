@@ -68,6 +68,7 @@
 ## ロゴ
 
 - `league/logo.png`（2026-12-25 主催）。スコアボードの見出しの上だけに出す。透過・画面での大きさ（232×50）の3倍。差し替えて比が変わったら、`index.html` の `width`・`height` も直す。
+- ホーム画面のアイコンは `league/icon-180.png`（iPhone）と `icon-192.png`（Android・タブ）。4つのページの `<head>` で指定する。アプリの形（manifest）にはしていない。
 
 ## 試験
 
