@@ -15,6 +15,7 @@
   "shashin": true,
   "theme": "miyasui",
   "sankaku": true,
+  "settei": true,
   "final": { "tables": 0, "hanchan": 1 },
   "bakime": true,
   "doten": "heikin",

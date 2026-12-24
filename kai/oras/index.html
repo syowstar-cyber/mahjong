@@ -194,7 +194,8 @@ const pt1 = n => (Math.abs(n) / 10).toLocaleString('ja-JP', { minimumFractionDig
 const minus = () => CFG && CFG.sankaku === true ? '▲' : '−';
 const fpt = n => (n > 0 ? '+' : n < 0 ? minus() : '') + pt1(n);
 
-let CFG = null, MODE = 4, OKA = 0;
+// START＝いま打っている半荘の持ち点（点棒の合計の確認と、残りの1人の自動入力に使う）。点数の設定を変えられる会（taikai.json の settei が true）は、受け口の設定を読めるまで null（確認と自動入力をしない。../settei.js）
+let CFG = null, MODE = 4, OKA = 0, START = null;
 
 // ---- 点の計算（kuji/index.html と同じ。どちらかを直したら、もう片方も直す） ----
 function umaFor(raws) {
@@ -581,8 +582,8 @@ function readAll() {
     return { nm: ne ? ne.value.trim() : (r.dataset.nm || ''), raw, prev, prk: pk && pk.value ? Number(pk.value) : null, auto: false };
   });
   const emp = rows.map((x, i) => x.raw === null ? i : -1).filter(i => i >= 0);
-  if (emp.length === 1 && rows.every((x, i) => i === emp[0] || (Number.isInteger(x.raw) && x.raw >= -2000 && x.raw <= 9999))) {
-    const i = emp[0], v = (CFG.start * MODE - KYOTAKUV * 1000) / 100 - rows.reduce((a, x, k) => a + (k === i ? 0 : x.raw), 0);
+  if (START !== null && emp.length === 1 && rows.every((x, i) => i === emp[0] || (Number.isInteger(x.raw) && x.raw >= -2000 && x.raw <= 9999))) {
+    const i = emp[0], v = (START * MODE - KYOTAKUV * 1000) / 100 - rows.reduce((a, x, k) => a + (k === i ? 0 : x.raw), 0);
     if (Number.isInteger(v) && v >= -2000 && v <= 9999) {
       const ri = els[i].querySelector('.raw');
       rows[i].raw = v; rows[i].auto = true;
@@ -662,14 +663,14 @@ function render() {
   $('outttl').textContent = fin ? '優勝（2半荘の合計で1位）に要るアガリ' : jun ? 'トップに要るアガリ（同点なら予選の順位）' : 'トップに要るアガリ';
   const lack = rows.filter(r => r.raw === null).length;
   // 点棒の合計（供託を入れて、持ち点×人数になるはず）。1人を合計から出したときは、その人の点を知らせる
-  if (!lack && rows.every(r => !Number.isNaN(r.raw))) {
-    const au = rows.findIndex(r => r.auto), sum = rows.reduce((a, r) => a + r.raw * 100, 0) + KYOTAKUV * 1000, want = CFG.start * MODE;
+  if (START !== null && !lack && rows.every(r => !Number.isNaN(r.raw))) {
+    const au = rows.findIndex(r => r.auto), sum = rows.reduce((a, r) => a + r.raw * 100, 0) + KYOTAKUV * 1000, want = START * MODE;
     sumEl.innerHTML = au >= 0 ? '<p class="small">' + esc(who(au)) + 'の点棒は、合計から ' + fmt(rows[au].raw * 100) + '点 と出しました（違うときは入れてください）。</p>'
       : sum === want ? '<p class="small">合計 ' + fmt(sum) + '点（供託を入れて）。合っています。</p>'
       : '<p class="warn">合計が ' + fmt(sum) + '点です（供託を入れて ' + fmt(want) + '点のはず）。点棒か供託を確かめてください。</p>';
   } else sumEl.innerHTML = '';
   if (rows.some(r => Number.isNaN(r.raw) || (r.raw !== null && (r.raw < -2000 || r.raw > 9999)))) { out.innerHTML = '<p class="warn">点棒は百点単位の整数で入れてください（25,300点なら 253）。</p>'; return; }
-  if (lack) { out.innerHTML = '<div class="hint">点棒を入れると、ここに出ます（あと' + lack + '人。' + (MODE - 1) + '人入れると、残りの1人は合計から出します）。</div>'; return; }
+  if (lack) { out.innerHTML = '<div class="hint">点棒を入れると、ここに出ます（あと' + lack + '人' + (START === null ? '' : '。' + (MODE - 1) + '人入れると、残りの1人は合計から出します') + '）。</div>'; return; }
   if (tb && OYA === null) { out.innerHTML = '<div class="hint">上で親をタップすると、ここに出ます。</div>'; return; }
   if (fin && tb && T.miss) { out.innerHTML = '<p class="warn">決勝1半荘目の点数がまだ送られていません。<a href="../score/' + (G === 'halu' ? '' : '?g=' + encodeURIComponent(G)) + '">点数入力</a>から送ると、ここに出ます。</p>'; return; }
   if (fin && !tb) {
@@ -802,7 +803,7 @@ function applySrc() {
   fillOyas();
   setMode(MODEV);
   $('how').textContent = o + (FINALS.length ? 'と、予選の時間切れで最後になった局' : '') + 'で使えます。'
-    + (tb ? (solo() ? '' : '名前は対戦表から出しています。') + '00は打ちません（25,300点 → 253）。' + (MODE - 1) + '人入れると、残りの1人は合計から出します。'
+    + (tb ? (solo() ? '' : '名前は対戦表から出しています。') + '00は打ちません（25,300点 → 253）。' + (START === null ? '' : (MODE - 1) + '人入れると、残りの1人は合計から出します。')
       : 'いまの風の順に入れます（親が東家）。00は打ちません（25,300点 → 253）。名前は空でもかまいません。')
     + 'マイナスは「−」ボタンで付けます。入れた中身は、この端末にだけ残ります。';
   $('notes').textContent = notesText();
@@ -930,6 +931,7 @@ async function loadData(again) {
     GLOCK = Array.isArray(d.locked) ? d.locked.map(String) : [];
     applyKuji();
     applyJiyu();
+    if (c.settei === true) START = SETTEI.now(c, DATA).start;
     FM = FINALS.length ? finalMembers() : null;
     msg.textContent = roundsAvail().length ? '' : jiyu() ? (PRELIM.some(r => !hasRec(r)) ? 'この会の点数は確定しています。' : '上限の' + c.prelim + '半荘まで入っています。') + '使うときは、手で入れてください。' : '組み合わせがまだ出ていません。出るまでは、手で入れてください。';
   } catch (e) {
@@ -961,7 +963,8 @@ async function load() {
   try { c = await getJson('../' + CONF + 'taikai.json'); }
   catch (e) { setup('この会（' + G + '）の大会設定（taikai.json）を読めませんでした。少し待ってから開き直してください。'); return; }
   if (!c || !KAI_RE.test(String(c.kai || '')) || (c.mode !== 3 && c.mode !== 4) || !Number.isInteger(c.start) || !Number.isInteger(c.return) || !c.uma || typeof c.uma !== 'object') { setup('大会設定（taikai.json）の書き方が違います。'); return; }
-  CFG = c; MODE = c.mode; OKA = (c.return - c.start) * c.mode / 100;
+  if (c.settei === true && !window.SETTEI && !await new Promise(ok => { const s = document.createElement('script'); s.src = '../settei.js?v=1'; s.onload = () => ok(!!window.SETTEI); s.onerror = () => ok(false); document.head.appendChild(s); })) { setup('点数の計算の部品（settei.js）を読めませんでした。少し待ってから、開き直してください。'); return; }
+  CFG = c; MODE = c.mode; OKA = (c.return - c.start) * c.mode / 100; START = c.settei === true ? null : c.start;
   API = String(c.api || '').trim();
   PRELIM = Array.from({ length: Number(c.prelim) || 0 }, (_, i) => String(i + 1));
   FINALS = c.final && c.final.tables > 0 ? Array.from({ length: Number(c.final.hanchan) || 0 }, (_, i) => 'F' + (i + 1)) : [];

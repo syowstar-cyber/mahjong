@@ -259,7 +259,7 @@ html[data-theme=miyasui] table.pt{table-layout:fixed}
 html[data-theme=miyasui] table.pt th:first-child{width:3.7em}
 html[data-theme=miyasui] table.pt th small{white-space:normal;text-wrap:balance}
 html[data-theme=miyasui] table.pt .ts{white-space:normal}
-@media (max-width:380px){html[data-theme=miyasui] table.pt th,html[data-theme=miyasui] table.pt td{padding:7px 2px}html[data-theme=miyasui] table.pt td.man{padding:7px 0}}
+@media (max-width:380px){html[data-theme=miyasui] table.pt th,html[data-theme=miyasui] table.pt td{padding:7px 2px}html[data-theme=miyasui] table.pt td.man{padding:7px 0}html[data-theme=miyasui] table.pt th:first-child{width:3.4em}}
 @media (max-width:359px){
 html[data-theme=miyasui] #content table:not(.pt,.sc,.how) :is(th,td){white-space:normal;padding:8px 5px}
 html[data-theme=miyasui] table.pt td b{font-size:1rem}

@@ -253,7 +253,7 @@ function ttlWords(h, s) {
 function setTitle(t) { const s = (t ? t + ' ' : '') + '個人成績'; document.title = s; ttlWords($('ttl'), s); }
 
 let CFG = null, KUMI = null, KUMI0 = null, KATA = null, DATA = null, ROSTER = {}, AGERANK = {}, SHIFT = [], GLOCK = [], DATA_ST = 'wait', LAST_LOAD = 0, READ_AT = '';
-let MODE = 4, TOTAL = 100000, OKA = 0, PRELIM = [], FINALS = [], LOCKED = [];
+let MODE = 4, PRELIM = [], FINALS = [], LOCKED = [];
 const nm = p => (p && ROSTER[p]) || '';
 const dn = p => nm(p) || p || '';
 const dnf = p => !p ? '' : jiyu() ? dn(p) : p + (nm(p) ? ' ' + nm(p) : '');   // P番号＋名前。数を決めない会は、ほかのページと同じ名前だけ
@@ -276,8 +276,15 @@ function checkCfg(c) {
   if (!Number.isInteger(c.prelim) || c.prelim < 1 || c.prelim > 20) e.push('prelim');
   if (!c.final || !Number.isInteger(c.final.tables)) e.push('final');
   if (c.jiyu === true && (c.players !== c.mode || !c.final || c.final.tables !== 0)) e.push('jiyu');
+  if (c.settei === true && (c.jiyu !== true || !Array.isArray(c.uma))) e.push('settei');
   return e;
 }
+// 点数の設定（持ち点・返し・順位点・差しウマ・チップ）を画面から変えられる会（taikai.json の settei が true）だけ、その部品（../settei.js）を読み込む。cfgAt(r)＝r半荘目に使う数字（トップページと同じ）
+const stOn = () => !!(CFG && CFG.settei === true && window.SETTEI);
+const cfgAt = r => stOn() ? SETTEI.at(CFG, ROSTER, r) : CFG;
+const needSettei = c => c.settei !== true || window.SETTEI ? Promise.resolve(true) : new Promise(ok => {
+  const s = document.createElement('script'); s.src = '../settei.js?v=1'; s.onload = () => ok(!!window.SETTEI); s.onerror = () => { s.remove(); ok(false); }; document.head.appendChild(s);
+});
 // 半荘の数を決めない会（taikai.json の jiyu が true。2026-12-23）。考え方はトップページの applyJiyu と同じで、このページは、点数が入った半荘だけを出す（次の半荘は出さない）
 const jiyu = () => !!(CFG && CFG.jiyu === true);
 const hasRec = r => Object.keys(recsOf(r)).length > 0;
@@ -336,16 +343,17 @@ function tieCmp(g) {
   return null;
 }
 const tieBy = (g, x) => !heikin() ? '年齢' : g.some(y => y !== x && y.n > 0 && x.pos * y.n === y.pos * x.n) ? lastName() : '平均順位';
-function umaFor(raws) {
-  const u = CFG.uma;
+function umaFor(raws, c) {
+  const u = c.uma;
   if (Array.isArray(u)) return u;
-  const n = raws.filter(v => v >= CFG.return).length;
+  const n = raws.filter(v => v >= c.return).length;
   return u[String(n)] || u['1'];
 }
-// 1卓の点棒 → 順位とポイント（0.1単位の整数）。全員そろっていなければ null。同点は順位点（オカ込み）を分け、割り切れない分は起家に近い方。rank は並んだ順位の一番上、hi は一番下
-function calcTable(raws) {
+const bonusOf = (raws, c) => umaFor(raws, c).map((x, i) => Math.round(x * 10) + (i === 0 ? (c.return - c.start) * MODE / 100 : 0));
+// 1卓の点棒 → 順位とポイント（0.1単位の整数）。全員そろっていなければ null。同点は順位点（オカ込み）を分け、割り切れない分は起家に近い方。rank は並んだ順位の一番上、hi は一番下。r＝半荘（その半荘の設定で計算する）
+function calcTable(raws, r) {
   if (!Array.isArray(raws) || raws.length !== MODE || raws.some(v => v === null || v === undefined || Number.isNaN(v))) return (raws || []).map(() => null);
-  const bonus = umaFor(raws).map((x, i) => Math.round(x * 10) + (i === 0 ? OKA : 0));
+  const c = cfgAt(r), bonus = bonusOf(raws, c);
   const order = raws.map((raw, i) => ({ i, raw })).sort((a, b) => b.raw - a.raw || a.i - b.i);
   const res = raws.map(() => null);
   for (let k = 0; k < MODE;) {
@@ -354,7 +362,7 @@ function calcTable(raws) {
     const base = Math.floor(sum / n), rem = sum - base * n;
     for (let m = k; m <= j; m++) {
       const o = order[m];
-      res[o.i] = { raw: o.raw, rank: k + 1, hi: j + 1, tie: n > 1, pts: (o.raw - CFG.return) / 100 + base + (m - k < rem ? 1 : 0) };
+      res[o.i] = { raw: o.raw, rank: k + 1, hi: j + 1, tie: n > 1, pts: (o.raw - c.return) / 100 + base + (m - k < rem ? 1 : 0) };
     }
     k = j + 1;
   }
@@ -367,7 +375,7 @@ function prelimStats(rs) {
   const add = p => st[p] || (st[p] = { p, by: {}, total: 0, n: 0, pos: 0, last: 0 });
   players().forEach(add);
   (rs || PRELIM).forEach(r => Object.entries(recsOf(r)).forEach(([t, rec]) => {
-    const res = calcTable(rec.raw);
+    const res = calcTable(rec.raw, r);
     (rec.p || []).forEach((p, i) => {
       const x = add(p), v = res[i];
       if (!v) return;
@@ -376,6 +384,7 @@ function prelimStats(rs) {
       if (v.hi === MODE) x.last += 12 / (v.hi - v.rank + 1);
     });
   }));
+  if (stOn()) SETTEI.add(CFG, DATA || {}, st, rs || PRELIM, !rs);   // 差しウマとチップを合計に足す（チップは、全部の半荘を数えるときだけ）
   const list = Object.values(st).sort((a, b) => b.total - a.total || pnum(a.p) - pnum(b.p));
   const groups = [];
   for (let i = 0; i < list.length;) {
@@ -427,7 +436,7 @@ function finalRanking() {
   const fin = {};
   FINALS.forEach(r => Object.entries(recsOf(r)).forEach(([t, rec]) => {
     if (isJunniT(r, t)) return;
-    const res = calcTable(rec.raw);
+    const res = calcTable(rec.raw, r);
     (rec.p || []).forEach((p, i) => {
       const f = fin[p] || (fin[p] = { p, raw: null, pts: 0, n: 0, table: t, seat: i });
       if (!res[i]) return;
@@ -543,17 +552,18 @@ function recFor(r, p) {
 const planFor = (k, p) => { const r = kumiRound(k); return r ? (r.tables || []).find(x => (x.p || []).includes(p)) || null : null; };
 const jRange = j => j ? '（' + j.from + '〜' + (j.from + j.p.length - 1) + '位）' : '';
 // 段（1つの半荘）の並び。段の中身: lb 見出し・tm 時刻・t 卓・mates 同じ卓の人・raw 点棒・rank 着順・pts ポイント・done 点数が入った・
-// off 打たないわけ・wait まだ決まらないわけ・cum 予選の合計・prk その時点の予選の順位（その半荘までの全部の卓が入ったときだけ）・prev 1つ前の段の予選の順位・fcum 決勝の合計
+// off 打たないわけ・wait まだ決まらないわけ・cum 予選の合計・prk その時点の予選の順位（その半荘までの全部の卓が入ったときだけ）・prev 1つ前の段の予選の順位・fcum 決勝の合計・
+// sa 差しウマ・chip チップの段（点数の設定を変えられる会だけ。数えた枚数が入ったら、最後の半荘の後に1つ足す）
 function steps(p) {
   const out = [], pdone = PRELIM.every(roundDone);
   let cum = 0, n = 0, full = true, prev = null;
   PRELIM.forEach((k, idx) => {
     const s = { pre: true, k, lb: yosen() + k + '半荘目', tm: prelimTime(k) }, got = recFor(k, p), plan = got ? null : planFor(k, p);
     if (got) {
-      const v = calcTable(got.rec.raw)[got.i];
-      Object.assign(s, { t: got.t, tl: solo() ? '' : got.t + '卓', mates: got.rec.p.filter(x => x !== p), raw: got.rec.raw[got.i] });
+      const v = calcTable(got.rec.raw, k)[got.i];
+      Object.assign(s, { t: got.t, tl: solo() ? '' : got.t + '卓', mates: got.rec.p.filter(x => x !== p), raw: got.rec.raw[got.i], sa: stOn() ? SETTEI.sashi(CFG, ROSTER, k, got.rec)[got.i] : 0 });
       if (solo()) s.tm = tsShort(got.rec.ts) + ' 入力';
-      if (v) { s.rank = v.rank; s.pts = v.pts; s.done = true; cum += v.pts; n++; }
+      if (v) { s.rank = v.rank; s.pts = v.pts; s.done = true; cum += v.pts + s.sa; n++; }
     } else if (plan) Object.assign(s, { t: String(plan.no), tl: plan.no + '卓', mates: plan.p.filter(x => x !== p) });
     else { s.off = restOf(k).includes(p) ? '抜け番（0ポイント）' : 'お休み'; s.done = roundDone(k); }
     if (n && (got || s.off)) s.cum = cum;
@@ -564,6 +574,11 @@ function steps(p) {
     }
     out.push(s);
   });
+  const cp = stOn() && n ? SETTEI.chipPts(CFG, ROSTER) : null;
+  if (cp) {
+    const x = prelimStats().find(y => y.p === p), k = SETTEI.chip(CFG, ROSTER);
+    out.push({ chip: true, lb: 'チップ', tb: k.start + '枚 → ' + k.end[pnum(p) - 1] + '枚', pts: cp[p], done: true, cum: cum + cp[p], prk: x.rank, ptie: x.tie, prev });
+  }
   if (!(CFG.final.tables > 0) || !FINALS.length) return out;
   // 決勝と順位決定戦。受け口の記録にいればその卓。まだなら、予選の順位から決まる卓（トップページの finalNext と同じ見方。卓の境目の同点は運営が決める）
   const T = CFG.final.tables, K = T * MODE, J = junniOn(), pr = {};
@@ -586,7 +601,7 @@ function steps(p) {
     const s = { fin: true, k: r, tm: finalTime(m + 1) }, got = fRecs[m];
     const fl = FINALS.length > 1 ? '決勝 ' + (m + 1) + '半荘目' : '決勝';
     if (got) {
-      const jn = isJunniT(r, got.t), pt = calcTable(got.rec.raw)[got.i];
+      const jn = isJunniT(r, got.t), pt = calcTable(got.rec.raw, r)[got.i];
       const jj = jn && fm ? fm.junni.find(j => String(j.no) === String(got.t)) : null;
       Object.assign(s, { lb: jn ? '順位決定戦' + jRange(jj) : fl, junni: jn, t: got.t, tl: jn ? got.t + '卓' : T > 1 ? '決勝 ' + got.t + '卓' : '決勝卓', mates: got.rec.p.filter(x => x !== p), raw: got.rec.raw[got.i] });
       const v = jn ? rankOnly(got.rec.raw, got.rec.p, pr)[got.i] : pt;
@@ -628,6 +643,7 @@ function renderSum(p, ss) {
     h += '<div class="tiles">' + tile(FINALS.length ? '予選の順位' : allLocked() ? '最終順位' : 'いまの順位', x.rank + '位' + (x.tie ? '<small>同点</small>' : ''), N + '人中' + (pdone ? '' : '・いま'), 'rk')
       + tile(FINALS.length ? '予選の合計' : '合計', '<span class="' + (x.total < 0 ? 'neg' : '') + '">' + fpt(x.total) + '</span>', x.n + '半荘')
       + tile('平均順位', (x.pos / 12 / x.n).toFixed(2), FINALS.length ? '予選' : x.n + '半荘') + '</div>';
+    if (stOn()) { const u = SETTEI.uchi(CFG, x), nt = SETTEI.chipNote(CFG, DATA); h += (u ? '<div class="row"><div class="small">合計の内訳</div><div>' + u + '</div></div>' : '') + (nt ? '<p class="small">' + nt + '</p>' : ''); }
   } else if (DATA_ST === 'ok') h += '<p class="small">まだ点数が入っていません。</p>';
   // 着順の流れ（打った半荘の着順を順に）と、予選の順位の動き（その半荘までの全部の卓が入った時点）
   const played = ss.filter(s => s.done && s.rank);
@@ -654,13 +670,15 @@ function renderFlow(p, ss) {
     li.className = s.done ? 'done' : s.off ? 'off' : now ? 'now' : 'later';
     if (now) li.setAttribute('aria-current', 'step');
     let h = '<span class="dot" aria-hidden="true"></span><div class="box"><div class="hd"><span class="lb">' + esc(s.lb) + (now ? '<span class="nx">次</span>' : '') + '</span>' + (s.tm ? '<span class="tm">' + esc(s.tm) + '</span>' : '') + '</div>';
-    if (s.off || s.wait) h += '<div class="tb">' + esc(s.off || s.wait) + '</div>';
+    if (s.off || s.wait || s.chip) h += '<div class="tb">' + esc(s.off || s.wait || s.tb) + '</div>';
     else if (s.tl) h += '<div class="tb">' + esc(s.tl) + (s.mates && s.mates.length ? '<span class="mt">同じ卓: ' + esc(s.mates.map(dn).join('・')) + '</span>' : '') + '</div>';
     if (s.done && s.rank) h += '<div class="res"><span class="chip c' + s.rank + '">' + s.rank + '着</span><span class="raw' + (s.raw < 0 ? ' neg' : '') + '">' + fmt(s.raw) + '点</span><span class="pt' + (s.pts < 0 ? ' neg' : '') + '">' + fpt(s.pts) + '</span></div>';
+    if (s.chip) h += '<div class="res"><span class="pt' + (s.pts < 0 ? ' neg' : '') + '">' + fpt(s.pts) + '</span></div>';
+    if (s.sa) h += '<div class="cum">差しウマ <b class="' + (s.sa < 0 ? 'neg' : '') + '">' + fpt(s.sa) + '</b></div>';
     // 合計と順位の1行
     let ln = '';
     // 予選の段は、左に予選の合計、右にその時点の予選の順位（大きく）と1つ前からの動き
-    if (s.pre && s.cum !== undefined) {
+    if ((s.pre || s.chip) && s.cum !== undefined) {
       const right = s.prk ? '<span class="cr"><span class="cl">' + (FINALS.length ? '予選' : 'ここまで') + '</span><b class="big">' + s.prk + '位</b>' + (s.ptie ? '<span class="tie">同点</span>' : '') + mv(s.prev, s.prk) + '</span>'
         : s.done && !s.off ? '<span class="small">順位は、この半荘の全部の卓が入ると出ます</span>' : '';
       h += '<div class="cum pre"><span>' + (FINALS.length ? '予選の合計' : '合計') + ' <b class="' + (s.cum < 0 ? 'neg' : '') + '">' + fpt(s.cum) + '</b></span>' + right + '</div>';
@@ -677,6 +695,7 @@ function renderFlow(p, ss) {
   }
   const notes = [FINALS.length ? '予選の順位は、その半荘の全部の卓が入った時点の順位です。' : '順位は、その半荘までの合計ポイントの順位です。'];
   if (junniOn()) notes.push('順位決定戦の着順は、卓の中の点棒の順です（同じ点棒は予選の順位が上の方）。');
+  if (ss.some(s => s.sa)) notes.push('合計には、差しウマも足しています。');
   $('flownote').textContent = notes.join('');
 }
 // 推移のグラフ（2026-12-19 主催「順位の推移グラフと累計点数のグラフもつけて」）。
@@ -797,10 +816,12 @@ function renderCharts(p, ss) {
   CH = { p, ss };
   const box = $('charts'), gone = goneList(), N = prelimStats().filter(y => !gone.includes(y.p)).length, fr = finalOf(p);
   const hasF = CFG.final.tables > 0 && FINALS.length > 0, K = hasF ? CFG.final.tables * MODE : 0;
-  const ex = s => s.done && s.rank ? 'この半荘 ' + s.rank + '着 ' + fpt(s.pts) : s.off || '';
-  const rp = ss.filter(s => s.pre && s.prk).map(s => ({ i: PRELIM.indexOf(s.k), v: s.prk, s1: s.prk + '位' + (s.ptie ? '（同点）' : ''), s2: yosen() + s.k + '半荘目の後', s3: ex(s) }));
+  const ex = s => s.chip ? 'チップ ' + fpt(s.pts) : s.done && s.rank ? 'この半荘 ' + s.rank + '着 ' + fpt(s.pts) + (s.sa ? '・差しウマ ' + fpt(s.sa) : '') : s.off || '';
+  // チップの段（最後の半荘の次の枠）。枠の名前が重ならないように、半荘が多いときは、すぐ前の枠の名前を空ける
+  const ck = ss.some(s => s.chip), xi = s => s.chip ? PRELIM.length : PRELIM.indexOf(s.k), xs = a => { const t = thin(a).slice(); if (ck) { if (a.length > 6) t[a.length - 1] = ''; t.push('チップ'); } return t; };
+  const rp = ss.filter(s => (s.pre || s.chip) && s.prk).map(s => ({ i: xi(s), v: s.prk, s1: s.prk + '位' + (s.ptie ? '（同点）' : ''), s2: s.chip ? 'チップの後' : yosen() + s.k + '半荘目の後', s3: ex(s) }));
   if (hasF && fr && rp.length) rp.push({ i: PRELIM.length, v: fr.rank, s1: fr.rank + '位' + (fr.tie ? '（同点）' : ''), s2: '最終順位', s3: howOf(fr), dash: true });
-  const pp = ss.filter(s => s.pre && s.cum !== undefined).map(s => ({ i: PRELIM.indexOf(s.k), v: s.cum, s1: fpt(s.cum), s2: yosen() + s.k + '半荘目までの合計', s3: ex(s) }));
+  const pp = ss.filter(s => (s.pre || s.chip) && s.cum !== undefined).map(s => ({ i: xi(s), v: s.cum, s1: fpt(s.cum), s2: s.chip ? 'チップの後の合計' : yosen() + s.k + '半荘目までの合計', s3: ex(s) }));
   $('rkfig').hidden = !rp.length; $('ptfig').hidden = !pp.length; box.hidden = !rp.length && !pp.length;
   if (box.hidden) return;
   $('ptnote').textContent = (FINALS.length ? '予選の合計' : '合計') + '（pt）';
@@ -812,17 +833,17 @@ function renderCharts(p, ss) {
     const nmax = Math.max(N, ...rp.map(q => q.v)), band = K > 0 && K < nmax ? [0.5, K + 0.5] : null;
     $('rknote').innerHTML = band ? '<svg class="sw" width="14" height="10" aria-hidden="true" focusable="false"><rect class="band" width="14" height="10" rx="2"/></svg>決勝卓（1〜' + K + '位）' : '';
     drawChart($('rkcv'), {
-      n: PRELIM.length + (hasF ? 1 : 0), xl: thin(PRELIM.concat(hasF ? ['最終'] : [])), top: 0.5, bot: nmax + 0.5,
+      n: PRELIM.length + (hasF || ck ? 1 : 0), xl: xs(PRELIM.concat(hasF ? ['最終'] : [])), top: 0.5, bot: nmax + 0.5,
       ticks: rankTicks(nmax, K).map(v => ({ v, t: v + '位' })), band, pts: rp, lab: pick(rp, (a, b) => a < b), fmt: q => q.v + '位',
-      aria: '順位の推移。' + rp.map(q => (q.dash ? '最終順位' : yosen().trim() + PRELIM[q.i] + '半荘目の後') + ' ' + q.v + '位').join('、')
+      aria: '順位の推移。' + rp.map(q => (q.dash ? '最終順位' : q.i === PRELIM.length ? 'チップの後' : yosen().trim() + PRELIM[q.i] + '半荘目の後') + ' ' + q.v + '位').join('、')
     });
   }
   if (pp.length) {
     const tk = ptTicks(Math.min(...pp.map(q => q.v)), Math.max(...pp.map(q => q.v)));
     drawChart($('ptcv'), {
-      n: PRELIM.length, xl: thin(PRELIM.slice()), top: tk[tk.length - 1], bot: tk[0],
+      n: PRELIM.length + (ck ? 1 : 0), xl: xs(PRELIM.slice()), top: tk[tk.length - 1], bot: tk[0],
       ticks: tk.map(v => ({ v, t: ptTick(v) })), zero: true, pts: pp, lab: pick(pp, (a, b) => a > b), fmt: q => fpt(q.v),
-      aria: '累計ポイントの推移（' + (FINALS.length ? '予選の合計' : '合計') + '）。' + pp.map(q => PRELIM[q.i] + '半荘目まで ' + fpt(q.v)).join('、')
+      aria: '累計ポイントの推移（' + (FINALS.length ? '予選の合計' : '合計') + '）。' + pp.map(q => (q.i === PRELIM.length ? 'チップの後 ' : PRELIM[q.i] + '半荘目まで ') + fpt(q.v)).join('、')
     });
   }
 }
@@ -920,11 +941,12 @@ async function load() {
     catch (e) { if (!CFG) setup('この会（' + G + '）の大会設定（taikai.json）を読めませんでした。少し待ってから開き直してください。'); return; }
     const errs = checkCfg(c);
     if (errs.length) { setup('大会設定（taikai.json）の書き方が違います: ' + errs.join('・')); $('main').hidden = true; return; }
+    if (!await needSettei(c)) { if (!CFG) setup('点数の計算の部品（settei.js）を読めませんでした。少し待ってから、開き直してください。'); return; }
     let k = await kp;
     if (k && (k.kai !== c.kai || !k.rounds || typeof k.rounds !== 'object')) k = null;
     const kt = !miteiOf(c) && /^\d{4}-\d{2}-\d{2}$/.test(c.kuji || '') && !(k && Object.keys(k.rounds).length) ? await getJson('../' + CONF + 'kata.json').catch(() => null) : null;
     CFG = c; KUMI0 = k; KATA = kataOk(kt, c); applyKuji();
-    MODE = c.mode; TOTAL = c.start * MODE; OKA = (c.return - c.start) * MODE / 100;
+    MODE = c.mode;
     PRELIM = Array.from({ length: c.prelim }, (_, i) => String(i + 1));
     FINALS = c.final.tables > 0 ? Array.from({ length: c.final.hanchan }, (_, i) => 'F' + (i + 1)) : [];
     LOCKED = (c.locked || []).map(String);

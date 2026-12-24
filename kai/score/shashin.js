@@ -3,7 +3,7 @@
 // 全自動卓の手元の表示（4人分の点が出る赤い数字。大きい数字がその席の人、左・上・右がほかの3人）の写真を yomi.js で読む。
 // 名前は表示に出ないので、人が3人を選ぶ（残りの1人は自動）。選び終わると下の欄に入り、送信はいつものボタンで人が行う。
 // 写真はこの端末の中だけで読む。送らない・残さない・元の写真を画面に出さない（出すのは、表示の所だけを正面から見た形に直した絵）。
-// $・CFG・qround・isLocked・LOCKED_TEXT・dn・fmt は score/index.html のもの
+// $・startNow・qround・isLocked・LOCKED_TEXT・dn・fmt は score/index.html のもの
 (() => {
   const POS = [['self', '大きい数字'], ['right', '右の数字'], ['top', '上の数字'], ['left', '左の数字']];   // 名前を聞く順
   const MAX = 2400;   // 読む写真の長い辺（点）。これより大きい写真は縮めてから読む
@@ -18,7 +18,7 @@
   const btn = (cls, text, f) => { const b = el('button', cls, text); b.type = 'button'; b.addEventListener('click', f); return b; };
   const ten = v => (v < 0 ? '−' : '') + fmt(Math.abs(v) * 100);   // 百点単位の数 → 点
   const rows = () => [...document.querySelectorAll('#seats .seat')];
-  const total = () => CFG.start * 4 / 100;
+  const total = () => startNow() * 4 / 100;
   let R = null, who = [], done = false, turn = 0;   // R＝読めた4つの点（POS の順・百点単位）と見分け・絵。who＝選んだ人（POS の順）。done＝欄に入れた後
 
   const V = (() => { try { return new URL(document.currentScript.src).search; } catch (e) { return ''; } })();

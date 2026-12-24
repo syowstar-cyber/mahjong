@@ -102,10 +102,12 @@ details.ch[open]>summary{margin-bottom:12px}
 <div class="wrap">
   <header>
     <h1 id="ttl">🀄 早川麻雀研究会 ルール</h1>
-    <div class="sub">2026年12月23日版。第21回 四麻Halu杯と同じ、4人麻雀のルールです（大会の進め方を除く）。</div>
+    <div class="sub">2026年12月24日版。第21回 四麻Halu杯と同じ、4人麻雀のルールです（大会の進め方と、点数の設定を除く）。</div>
   </header>
   <nav class="pnav" aria-label="ページ切り替え"><a href="../../?g=hayakawa">トップ</a><a class="score" href="../../score/?g=hayakawa">点数入力</a><a href="rule4.html" aria-current="page">ルール</a><a class="tensu" href="#" hidden>早見表</a><a class="oras" href="../../oras/?g=hayakawa">オーラス</a><a class="kojin" href="../../kojin/?g=hayakawa">個人成績</a></nav>
   <div class="other" id="other" hidden><p><b>このページは四麻のルールです。</b></p><p id="other-t"></p><p id="other-p"><a id="other-a" href="#">今の回のルールを開く</a></p></div>
+  <!-- 点数の設定（持ち点・返し点・順位点・差しウマ・チップ）。中身は kai/settei.js の box が作る（2026-12-24 主催「点数の設定を変えられるようにして」「ルールの上段に入れて」） -->
+  <section id="settei" aria-labelledby="settei-h"><h2 id="settei-h">点数の設定</h2><p id="settei-w">いまの設定を読み込んでいます…</p></section>
   <section class="qbox" aria-label="ルールの質問">
     <form id="qf" autocomplete="off" role="search">
       <label for="qa">ルールの質問</label>
@@ -125,7 +127,9 @@ details.ch[open]>summary{margin-bottom:12px}
 <thead><tr><th>項目</th><th>この会</th></tr></thead>
 <tbody>
 <tr><td>人数と牌</td><td>4人で打つ。萬子・筒子・索子・字牌の136枚</td></tr>
-<tr><td>持ち点</td><td id="q-start">回ごとに決めます（点数入力ページの「ポイントの計算」）</td></tr>
+<tr><td>持ち点</td><td id="q-start">このページの一番上の「点数の設定」で決めます</td></tr>
+<tr><td>差しウマ</td><td id="q-sashi">このページの一番上の「点数の設定」で決めます</td></tr>
+<tr><td>チップ</td><td id="q-chip">このページの一番上の「点数の設定」で決めます</td></tr>
 <tr><td>進め方</td><td>半荘の数は決めない。終わるたびに点数を入れて、全部の半荘の合計ポイントで順位を決める</td></tr>
 <tr><td>チー</td><td><span class="yes">あり</span>　上家（左隣）の捨て牌だけ</td></tr>
 <tr><td>赤ドラ</td><td><span class="yes">あり</span>　5萬・5筒・5索が1枚ずつ</td></tr>
@@ -210,6 +214,7 @@ details.ch[open]>summary{margin-bottom:12px}
 <h3>順位の決め方</h3>
 <ul>
 <li>半荘の数は決めません。全部の半荘のポイントを足した合計で、順位を決めます。</li>
+<li>差しウマやチップを使う日は、そのポイントも合計に足します（11章）。</li>
 <li>合計が同点なら、平均順位が上（数字が小さい）の人が上位です。</li>
 </ul>
 <div class="ex">例: Aさんの着順が 1・3・2・4・2・1位なら平均順位は2.17、Bさんが 1・2・2・1・2・4位なら2.0 → 合計が同じなら、Bさんが上位</div>
@@ -546,7 +551,7 @@ details.ch[open]>summary{margin-bottom:12px}
 <h2 id="s11">11. 順位点とポイント</h2>
 <ul>
 <li>半荘が終わった時の持ち点で順位を決めます。</li>
-<li id="q-calc">持ち点・返し・順位点は、回ごとに決めます。点数入力ページの「ポイントの計算」に、その回の数字が出ます。</li>
+<li id="q-calc">持ち点・返し・順位点は、このページの一番上の「点数の設定」で決めます。</li>
 <li>1,000点が1ポイントです。100点は0.1ポイントで、丸めません。</li>
 </ul>
 <div id="q-uma"></div>
@@ -559,6 +564,22 @@ details.ch[open]>summary{margin-bottom:12px}
 <li>流局で終わった時に場のリーチ棒があれば、トップが取ります。トップが同点なら、同点の人で分けます。</li>
 <li>全部の半荘の合計が同点のときは2章です。</li>
 </ul>
+<h3>差しウマ <span class="halu">早川研</span></h3>
+<ul>
+<li>2人の間だけで、ポイントをやりとりする決まりです。やる組とポイントは、このページの一番上の「点数の設定」で決めます。</li>
+<li>半荘ごとに、2人の着順を比べます。着順が下の人が、上の人へポイントを渡します。</li>
+<li>2人が同じ点棒なら、やりとりはありません。</li>
+<li>差しウマは、全部の半荘の合計に足します。半荘ごとの着順とポイントは変わりません。</li>
+</ul>
+<div class="ex">例: AさんとBさんが10ptの差しウマ。Aさんが2位、Bさんが3位 → 差しウマはAさん+10.0、Bさん▲10.0</div>
+<h3>チップ <span class="halu">早川研</span></h3>
+<ul>
+<li>チップを使うか、はじめの枚数、1枚のポイントは、このページの一番上の「点数の設定」で決めます。</li>
+<li>全員が同じ枚数から始めます。全部の半荘が終わったら、4人の枚数を数えて、点数入力ページで入れます。</li>
+<li>増えた枚数×1枚のポイントを、合計に足します。減った人はマイナスです。</li>
+<li>どのアガリで何枚渡すかは、このページでは決めていません。始める前に4人で決めます。</li>
+</ul>
+<div class="ex">例: 20枚から始めて、1枚1pt。終わりに23枚なら+3.0、17枚なら▲3.0</div>
 
 <h2 id="s12">12. 包（パオ）</h2>
 <p>役満を確定させる牌を鳴かせた人が、責任を負う決まりです。</p>
@@ -634,9 +655,10 @@ details.ch[open]>summary{margin-bottom:12px}
   <nav class="pnav" aria-label="ページ切り替え"><a href="../../?g=hayakawa">トップ</a><a class="score" href="../../score/?g=hayakawa">点数入力</a><a href="rule4.html" aria-current="page">ルール</a><a class="tensu" href="#" hidden>早見表</a><a class="oras" href="../../oras/?g=hayakawa">オーラス</a><a class="kojin" href="../../kojin/?g=hayakawa">個人成績</a></nav>
   <a class="top" href="#" title="上へ">↑</a>
 </div>
+<script src="../../settei.js?v=1"></script>
 <script>
 // 早川麻雀研究会のルール（4麻）。第21回 四麻Halu杯の rule4.html（kai/g/halu/）を写して、大会だけの決まり（予選と決勝・順位決定戦・45分の時間制限）を外した（2026-12-23 主催「一旦ハル杯と同じルールで」）。
-// 決まりは手書きで、回ごとに変わる数字（題名・持ち点・返し・順位点）だけを同じフォルダの taikai.json から読んで出す
+// 決まりは手書きで、回ごとに変わる数字だけを出す。題名は同じフォルダの taikai.json から、持ち点・返し・順位点・差しウマ・チップは「点数の設定」（受け口。kai/settei.js）から読む
 const $ = id => document.getElementById(id);
 // 「↑」は、下へ行ったときだけ出す（一番上では本文に重ねない）
 addEventListener('scroll', () => { const b = document.querySelector('.top'); if (b) b.classList.toggle('on', scrollY > innerHeight / 2); }, { passive: true });
@@ -659,19 +681,20 @@ $('toc').addEventListener('click', e => { const a = e.target.closest('a'); if (a
 addEventListener('hashchange', () => { const el = openCh(decodeURIComponent(location.hash.slice(1))); if (el) el.scrollIntoView(); });
 if (location.hash) { const el = openCh(decodeURIComponent(location.hash.slice(1))); if (el) el.scrollIntoView(); }
 const fmt = n => n.toLocaleString('ja-JP');
-const pt = v => (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v).toFixed(1);
+const pt = v => (v > 0 ? '+' : v < 0 ? '▲' : '') + Math.abs(v).toFixed(1);
 function umaTable(c) {
   const oka = (c.return - c.start) * c.mode / 1000;
-  const rows = Array.isArray(c.uma) ? [['いつも', c.uma]] : Object.keys(c.uma).sort().map(k => ['返し以上が' + k + '人', c.uma[k]]);
+  // 左の列（返し以上の人数）は、人数で順位点が変わる回だけ。いつも同じ順位点なら付けない
+  const rows = Array.isArray(c.uma) ? [[[], c.uma]] : Object.keys(c.uma).sort().map(k => [['返し以上が' + k + '人'], c.uma[k]]);
   const tw = document.createElement('div'); tw.className = 'tw';
   const t = document.createElement('table');
-  const head = ['', ...Array.from({ length: c.mode }, (_, i) => (i + 1) + '位')];
+  const head = [...rows[0][0].map(() => ''), ...Array.from({ length: c.mode }, (_, i) => (i + 1) + '位')];
   const tr0 = document.createElement('tr'); head.forEach(v => { const th = document.createElement('th'); th.textContent = v; tr0.appendChild(th); });
   const thead = document.createElement('thead'); thead.appendChild(tr0); t.appendChild(thead);
   const tb = document.createElement('tbody');
   rows.forEach(([label, u]) => {
     const tr = document.createElement('tr');
-    [label, ...u.map((v, i) => pt(i === 0 ? v + oka : v))].forEach(v => { const td = document.createElement('td'); td.textContent = v; tr.appendChild(td); });
+    [...label, ...u.map((v, i) => pt(i === 0 ? v + oka : v))].forEach(v => { const td = document.createElement('td'); td.textContent = v; tr.appendChild(td); });
     tb.appendChild(tr);
   });
   t.appendChild(tb); tw.appendChild(t);
@@ -733,15 +756,28 @@ fetch('taikai.json?t=' + Date.now(), { cache: 'no-store' }).then(r => r.ok ? r.j
   if (!c) return;
   shell(c);
   if (G) saveShell(c);
-  if (kindOf(c) !== KIND) return;   // 今の回が別の種類なら、回ごとの数字は入れない（案内は shell が出す）
+  if (kindOf(c) !== KIND) { $('settei').hidden = true; return; }   // 今の回が別の種類なら、回ごとの数字は入れない（案内は shell が出す）
   if (!Number.isInteger(c.start) || !Number.isInteger(c.return) || !c.uma) return;
+  if (c.settei !== true) { $('settei').hidden = true; nums(c); return; }
+  // 点数の設定を変えられる会（settei）: 受け口のいまの設定を読んでから数字を出す。読めない間と読めなかったときは、「点数の設定」で決めるという文のまま（違う数字を出さない）
+  if (window.SETTEI) SETTEI.box($('settei'), c, d => { if (d) nums(c, d); }); else setteiNg();
+}).catch(setteiNg);
+function setteiNg() { if ($('settei-w')) $('settei-w').textContent = '点数の設定を読めませんでした（通信）。少し待ってから、開き直してください。'; }
+// 回ごとの数字を、早見表と11章に出す。d＝受け口の中身（settei の会だけ。設定を変えるたびに呼ぶ）
+function nums(c0, d) {
+  const v = d ? SETTEI.now(c0, d) : c0, c = Object.assign({}, c0, { start: v.start, return: v.return, uma: v.uma }), oka = (c.return - c.start) * c.mode / 1000;
   $('q-start').textContent = fmt(c.start) + '点持ち・' + fmt(c.return) + '点返し';
-  $('q-calc').textContent = 'ポイント＝（持ち点−' + fmt(c.return) + '）÷1,000＋順位点 です。1位の順位点には、オカ（' + pt((c.return - c.start) * c.mode / 1000) + '）を足してあります。';
+  $('q-calc').textContent = 'ポイント＝（持ち点−' + fmt(c.return) + '）÷1,000＋順位点 です。' + (oka ? '1位の順位点には、オカ（' + pt(oka) + '）を足してあります。' : '');
   const box = $('q-uma');
+  box.textContent = ''; $('q-sa').textContent = '';
   if (!Array.isArray(c.uma)) { const p = document.createElement('p'); p.textContent = '順位点は、点棒が返し（' + fmt(c.return) + '点）以上の人数で変わります。返しちょうども「以上」に数えます。'; box.appendChild(p); }
   box.appendChild(umaTable(c));
   if (Array.isArray(c.uma)) saBox(c);
-}).catch(() => {});
+  const sl = d ? SETTEI.sashiList(c0, d.roster, v) : [], k = d ? SETTEI.chip(c0, d.roster) : { on: false };
+  yesNo($('q-sashi'), sl.length, sl.length ? sl.join('、') + '。半荘ごとに、着順が下の人が上の人へ渡す' : '2人の間だけのポイントのやりとり');
+  yesNo($('q-chip'), k.on, k.on ? '1人' + k.start + '枚から。1枚 ' + SETTEI.rateText(k) + '。最後に枚数を数える' : 'チップのやりとりはしない');
+}
+function yesNo(td, on, t) { const s = document.createElement('span'); s.className = on ? 'yes' : 'no'; s.textContent = on ? 'あり' : 'なし'; td.replaceChildren(s, '　' + t); }
 // 順位点が固定の会だけ: 持ち点のままで終わったときのポイントと、順位で付く差（点棒の差のほか）。
 // 例の差は「1位と最下位の差＋25.0」（第5回の 45,000点持ち・50,000点返し・+15/0/−15 なら、2026-11-10 の最終提案の例と同じ 70.0）
 function saBox(c) {
@@ -807,7 +843,9 @@ const QW = [
   ['時間制限|45分|規定時間', '時間|何分|40分|45分|タイム'],
   ['同点|平均順位|4着率', '同点|同じ点|並んだ|年齢|年上|平均|着率|ラス率'],
   ['持ち点|点持ち', '持ち点|点持ち|原点|スタート|最初の点'],
-  ['順位点|オカ|返し', '順位点|ウマ|オカ|返し'],
+  ['差しウマ', '差しウマ|差し馬|差馬|サシウマ'],
+  ['チップ', 'チップ|祝儀|シュウギ'],
+  ['順位点|オカ|返し', '順位点|(?:^|[^しさ差])ウマ|オカ|返し'],
   ['ポイント', 'ポイント|pt'],
   ['リーチ|立直', 'リーチ|立直|宣言牌'],
   ['リーチ棒|供託', 'リーチ棒|リー棒|供託|キョウタク|千点棒'],
