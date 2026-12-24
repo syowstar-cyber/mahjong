@@ -162,7 +162,9 @@ table.han td span.neg{color:var(--ng)}
 /* 「いまの順位」の表は、このページの本題なので、半荘ごとのポイントも14px以上にする */
 #jirank table.pre td.gm span{font-size:.9rem}
 /* 全部の半荘が確定した回は、切り替えボタンをトップと個人成績だけにする（navShow） */
-.pnav.fin a:not([aria-current]):not(.kojin){display:none}
+.pnav.fin a:not([aria-current]):not(.kojin):not(.hy){display:none}
+/* ハル杯のほかの会は、設定を読むまで、見出しと切り替えボタンを出さない（会で中身が違うので、一瞬だけ違う物が出ないように。ほかの3ページも同じ） */
+html.mada h1,html.mada .pnav{visibility:hidden}
 .top{position:fixed;right:12px;bottom:12px;background:var(--accent);color:var(--accent-fg);border-radius:50%;width:48px;height:48px;font-size:1.3rem;font-weight:bold;display:none;align-items:center;justify-content:center;text-decoration:none;box-shadow:0 2px 8px rgba(0,0,0,.3)}.top.on{display:flex}
 </style>
 <script>
@@ -170,7 +172,9 @@ table.han td span.neg{color:var(--ng)}
 // 初めての端末は、設定を読んだときに applyTheme が当てる。トップ・点数入力・個人成績・オーラスで同じ
 (function () {
   try {
-    var g = new URLSearchParams(location.search).get('g') || 'halu', t = JSON.parse(localStorage.getItem('halukai:shell:' + g)).theme || '';
+    var g = new URLSearchParams(location.search).get('g') || 'halu', t;
+    if (g !== 'halu') document.documentElement.className = 'mada';
+    t = JSON.parse(localStorage.getItem('halukai:shell:' + g)).theme || '';
     if (!/^[a-z0-9-]{1,20}$/.test(t)) return;
     document.documentElement.setAttribute('data-theme', t);
     document.write('<link rel="stylesheet" id="theme" href="theme/' + t + '.css">');
@@ -320,8 +324,8 @@ function readShell() {
     return o.title ? o : null;
   } catch (e) { return null; }
 }
-// ページの名前。結果が出たら「結果」と呼ぶ（2026-11-15 主催「1ページにまとめる」）
-function setTitle(t, end) { const s = t + (end ? ' 結果' : ' トップページ'); document.title = s; ttlWords($('ttl'), s); }
+// ページの名前。結果が出たら「結果」と呼ぶ（2026-11-15 主催「1ページにまとめる」）。Halu雀の記録は「本日の結果」「12月26日の結果」（kekka。heya.js の conf）
+function setTitle(t, end) { const s = end && CFG && CFG.kekka || t + (end ? ' 結果' : ' トップページ'); document.title = s; ttlWords($('ttl'), s); }
 // 見出しを言葉ごとの span.w にする（狭い画面で「トップペー／ジ」のように言葉の途中で折り返さない。使いやすさの総点検の指摘18）。
 // 点数入力・対戦表・幹部用・運営用の ttlWords と同じ（どれかを直したら、ほかも直す）
 function ttlWords(h, s) {
@@ -370,9 +374,14 @@ function checkCfg(c) {
 // cfgAt(r)＝r半荘目に使う数字（ほかの会は、いつも大会設定のまま）。点数入力・個人成績も同じ
 const stOn = () => !!(CFG && CFG.settei === true && window.SETTEI);
 const cfgAt = r => stOn() ? SETTEI.at(CFG, ROSTER, r) : CFG;
-const needSettei = c => c.settei !== true || window.SETTEI ? Promise.resolve(true) : new Promise(ok => {
-  const s = document.createElement('script'); s.src = 'settei.js?v=2'; s.onload = () => ok(!!window.SETTEI); s.onerror = () => { s.remove(); ok(false); }; document.head.appendChild(s);
-});
+const PARTS = {};
+const needPart = (src, name) => PARTS[name] || (PARTS[name] = new Promise(ok => {
+  const s = document.createElement('script'); s.src = src; s.onload = () => ok(!!window[name]); s.onerror = () => { s.remove(); delete PARTS[name]; ok(false); }; document.head.appendChild(s);
+}));
+const needSettei = c => c.settei !== true ? Promise.resolve(true) : needPart('settei.js?v=3', 'SETTEI');
+// 記録ごとに回を分ける会（taikai.json の heya。2026-12-24 Halu雀）だけ、その部品（heya.js）も読み込む。4ページとも同じ
+const needHeya = async () => (await Promise.all([needPart('settei.js?v=3', 'SETTEI'), needPart('heya.js?v=1', 'HEYA')])).every(Boolean);
+const bare = () => document.documentElement.classList.remove('mada');
 // ---- 半荘の数を決めない会（taikai.json の jiyu が true。2026-12-23 早川麻雀研究会「4人で半日するので、何回も半荘を登録できるように」） ----
 // 1卓の人数だけで打ち、終わるたびに次の半荘を入れる。prelim は入れられる上限（受け口は20まで）。
 // 出す半荘（PRELIM）は、点数が入っている最後の半荘の次まで。顔ぶれはいつも全員なので、組み合わせ表（KUMI）はここで作る（kumiawase.json は空のまま）。
@@ -431,7 +440,7 @@ function jiyuHan() {
   const by = Object.fromEntries(prelimStats().map(x => [x.p, x.by])), ps = Object.keys(by).sort((a, b) => pnum(a) - pnum(b));
   return '<div class="tw"><table class="han"><thead><tr><th>半荘</th>' + ps.map(p => '<th>' + esc(dn(p)) + '</th>').join('') + '</tr></thead><tbody>'
     + (stOn() ? SETTEI.hanChip(CFG, ROSTER, ps) : '')
-    + cols().slice().reverse().map(r => '<tr><th>' + r + '</th>' + ps.map(p => { const b = by[p][r]; return b ? '<td><b' + (b.rank === 1 ? ' class="c1"' : '') + '>' + b.rank + '着</b><span' + (b.pts < 0 ? ' class="neg"' : '') + '>' + esc(fpt(b.pts)) + '</span></td>' : '<td></td>'; }).join('') + '</tr>' + (stOn() ? SETTEI.hanSashi(CFG, ROSTER, by, ps, r) : '')).join('')
+    + cols().slice().reverse().map(r => '<tr><th>' + r + '</th>' + ps.map(p => { const b = by[p][r]; return b ? '<td><b' + (b.rank === 1 ? ' class="c1"' : '') + '>' + b.rank + '着</b><span' + (b.pts < 0 ? ' class="neg"' : '') + '>' + esc(fpt(b.pts)) + '</span></td>' : '<td></td>'; }).join('') + '</tr>' + (stOn() ? SETTEI.hanRows(CFG, ROSTER, by, ps, r) : '')).join('')
     + '</tbody></table></div>';
 }
 const rounds = () => (KUMI && KUMI.rounds) ? Object.keys(KUMI.rounds).filter(k => /^\d+$/.test(k)).sort((a, b) => a - b) : [];
@@ -544,7 +553,7 @@ function render() {
   const c = CFG, end = endView();
   setTitle(c.title, end);
   // 点数の設定を変えられる会は、いま打っている半荘の設定で出す（まだ読めていなければ、数字を出さない）
-  $('sub').textContent = stOn() ? c.mode + '麻' + (DATA_ST === 'ok' ? '・' + SETTEI.sub(c, ROSTER, SETTEI.now(c, DATA)) : '') : jiyu() ? c.mode + '麻・' + fmt(c.start) + '点持ち・' + fmt(c.return) + '点返し' : [c.mode + '麻', yosen().trim() + c.prelim + '半荘', c.final.tables > 0 ? '決勝' + (c.final.tables > 1 ? c.final.tables + '卓' : '') + (c.final.hanchan > 1 ? c.final.hanchan + '半荘' : '') : ''].filter(Boolean).join('・');
+  $('sub').textContent = stOn() ? c.mode + (c.heya ? '人麻雀' : '麻') + (DATA_ST === 'ok' ? '・' + SETTEI.sub(c, ROSTER, SETTEI.now(c, DATA)) : '') : jiyu() ? c.mode + '麻・' + fmt(c.start) + '点持ち・' + fmt(c.return) + '点返し' : [c.mode + '麻', yosen().trim() + c.prelim + '半荘', c.final.tables > 0 ? '決勝' + (c.final.tables > 1 ? c.final.tables + '卓' : '') + (c.final.hanchan > 1 ? c.final.hanchan + '半荘' : '') : ''].filter(Boolean).join('・');
   // 組み直しの知らせ（前日の表を見ていた人が取り違えないように）。くじの会の抽せんの後は、1半荘目からの組み直しにも remade が付く
   const rm = $('remade');
   // 型と受け口のくじの番号から作った表で、運営用ページで番号を入れ直した後（redo）も知らせる
@@ -570,6 +579,7 @@ function render() {
   renderInfo();
   // 結果で何か起きても、ほかの欄は出す
   try { renderResult(); } catch (e) { ['result', 'tfold', 'pfold'].forEach(id => { $(id).hidden = true; }); }
+  if (c.heya && resultDone()) HEYA.kekka(c, DATA);   // 結果を送る・直す・消す
   if (DATA_ST === 'ok') rememberEnd(resultDone());
   // 結果が出たら（2026-11-14 主催）: 切り替えボタンのルール・早見表・対戦表は出さず、点数入力は「対戦結果」と呼ぶ（pageLinks は render より先に呼ばれる）。
   // 自分の卓の欄は、名前の選択も含めて出さない（見出し・名前の選択・自分の表・最新に更新・席の決まり。2026-11-14 主催「トップの名前の選択を外して」）。
@@ -680,8 +690,8 @@ function renderTres(box) {
         tb.appendChild(tr);
       });
       tbl.appendChild(tb); tw.appendChild(tbl); box.appendChild(tw);
-      const sl = stOn() ? SETTEI.sashiLine(CFG, ROSTER, r, rec) : '';
-      if (sl) { const d = document.createElement('div'); d.className = 'small'; d.style.marginBottom = '8px'; d.textContent = sl; box.appendChild(d); }
+      const sl = stOn() ? SETTEI.hanLine(CFG, ROSTER, r, rec) : '';
+      if (sl) { const d = document.createElement('div'); d.className = 'small'; d.style.cssText = 'margin-bottom:8px;word-break:keep-all'; d.textContent = sl; box.appendChild(d); }
     });
   });
   return n;
@@ -810,13 +820,13 @@ function renderResult() {
   const top = rows.filter(x => x.rank === 1), all = PRELIM.concat(FINALS).every(isLocked);
   // 優勝の下の1行は「決勝2半荘の合計 +94.3」「決勝 52,300点」の形
   const sub = x => (x.how === '決勝の合計' ? '決勝' + FINALS.length + '半荘の合計' : jiyu() ? cols().length + '半荘の合計' : x.how) + ' ' + x.val;
-  let h = '<div class="lab">結果' + (all ? '（確定）' : '') + '</div>'
+  let h = '<div class="lab">' + (CFG.heya ? dayText(CFG.date) : '結果' + (all ? '（確定）' : '')) + '</div>'
     + '<div class="win">🏆 優勝　' + top.map(x => esc(dn(x.p))).join('・') + '</div>'
-    + (top.length > 1 ? '<p class="warn">1位が同点です。運営が決めます。</p>' : '<div class="small">' + esc(sub(top[0])) + '</div>');
+    + (top.length > 1 ? '<p class="warn">1位が同点です。' + (jiyu() ? '' : '運営が決めます。') + '</p>' : '<div class="small">' + esc(sub(top[0])) + '</div>');
   // 最終順位。決め方（決勝・順位決定戦の卓・予選の合計）ごとに見出しの行で区切り、右の列はその決め方の成績だけ。区切りごとに tbody を分ける（行の色の縞が区切りごとにそろう）
   const head = how => how === '決勝' ? '決勝（点棒）' : how === '決勝の合計' ? '決勝（' + FINALS.length + '半荘の合計）' : how.startsWith('順位決定戦（') ? '順位決定戦 ' + how.slice(6, -1) + '（点棒）' : how === '予選の合計' ? (FINALS.length ? '予選の合計（pt）' : cols().length + '半荘の合計（pt）') : how;
   let tb = '', cur = null;
-  const uc = stOn() ? Object.fromEntries(prelimStats().map(x => [x.p, x])) : {};   // 合計の内訳（差しウマ・チップ）
+  const uc = stOn() ? Object.fromEntries(prelimStats().map(x => [x.p, x])) : {};   // 合計の内訳（罰符・差しウマ・チップ）
   rows.forEach(x => {
     if (x.how !== cur) { cur = x.how; tb += (tb ? '</tbody>' : '') + '<tbody><tr class="grp"><th colspan="3">' + esc(head(x.how)) + '</th></tr>'; }
     tb += '<tr><td>' + x.rank + '位' + (x.tie ? '<div class="small">同点</div>' : '') + '</td><td>' + esc(dn(x.p)) + '</td><td class="v' + (isNeg(x.val) ? ' neg' : '') + '">' + esc(x.val) + '</td></tr>' + (uc[x.p] ? SETTEI.uchiRow(CFG, uc[x.p], 3) : '');
@@ -1061,8 +1071,10 @@ function umaFor(raws, c) {
   const n = raws.filter(v => v >= c.return).length;
   return u[String(n)] || u['1'];
 }
+// 計算に使う点棒。ハコ下なしの半荘（settei.js の hako が false）だけ、0点より下を0点として数える。足りなくなった分は、bonusOf で1位から引く（全員の合計は0のまま）
+const calcRaw = (v, c) => c.hako === false ? Math.max(v, 0) : v;
 // 順位点（0.1単位）。1位にはオカ（返し−持ち点）×人数を足す
-const bonusOf = (raws, c) => umaFor(raws, c).map((x, i) => Math.round(x * 10) + (i === 0 ? (c.return - c.start) * MODE / 100 : 0));
+const bonusOf = (raws, c) => umaFor(raws, c).map((x, i) => Math.round(x * 10) + (i === 0 ? ((c.return - c.start) * MODE - raws.reduce((a, v) => a + calcRaw(v, c) - v, 0)) / 100 : 0));
 // 1卓の点棒 → 順位とポイント（0.1単位の整数）。全員そろっていなければ null。同点は順位点（オカ込み）を分け、割り切れない分は起家に近い方。
 // rank は並んだ順位の一番上、hi は一番下。r＝半荘（その半荘の設定で計算する）
 function calcTable(raws, r) {
@@ -1076,7 +1088,7 @@ function calcTable(raws, r) {
     const base = Math.floor(sum / n), rem = sum - base * n;
     for (let m = k; m <= j; m++) {
       const o = order[m];
-      res[o.i] = { raw: o.raw, rank: k + 1, hi: j + 1, tie: n > 1, pts: (o.raw - c.return) / 100 + base + (m - k < rem ? 1 : 0) };
+      res[o.i] = { raw: o.raw, rank: k + 1, hi: j + 1, tie: n > 1, pts: (calcRaw(o.raw, c) - c.return) / 100 + base + (m - k < rem ? 1 : 0) };
     }
     k = j + 1;
   }
@@ -1098,7 +1110,7 @@ function prelimStats() {
       if (v.hi === MODE) x.last += 12 / (v.hi - v.rank + 1);
     });
   }));
-  if (stOn()) SETTEI.add(CFG, DATA || {}, st, PRELIM, true);   // 差しウマとチップを合計に足す
+  if (stOn()) SETTEI.add(CFG, DATA || {}, st, PRELIM, true);   // 罰符・差しウマ・チップを合計に足す
   const list = Object.values(st).sort((a, b) => b.total - a.total || pnum(a.p) - pnum(b.p));
   const groups = [];
   for (let i = 0; i < list.length;) {
@@ -1407,7 +1419,14 @@ async function load() {
   const pv = CFG || SH, tp = pv && /^\d{4}-\d{2}-\d{2}$/.test(pv.kuji || '') ? getJson(CONF + 'kata.json').catch(() => null) : null;
   let c;
   try { c = await cp; }
-  catch (e) { if (!CFG) setup('この会（' + G + '）の大会設定（taikai.json）を読めませんでした。URL の ?g= を確かめて、少し待ってから開き直してください。'); return; }
+  catch (e) { bare(); if (!CFG) setup('この会（' + G + '）の大会設定（taikai.json）を読めませんでした。URL の ?g= を確かめて、少し待ってから開き直してください。'); return; }
+  if (c && c.moved) { location.replace('?g=' + encodeURIComponent(c.moved)); return; }   // 名前を変えた会（moved＝新しい会）へ移る
+  if (c && c.heya) {   // Halu雀: トップと、始める前の記録は heya.js が出す（null）。完了した記録だけ、ここで結果を出す
+    if (!await needHeya()) { bare(); if (!CFG) setup('画面の部品を読めませんでした（通信）。少し待ってから、開き直してください。'); return; }
+    c = await HEYA.top(c);
+    if (!c) return;
+  }
+  bare();
   const errs = checkCfg(c);
   if (errs.length) { setup('大会設定（taikai.json）の書き方が違います: ' + errs.join('・')); $('main').hidden = true; return; }
   if (!await needSettei(c)) { if (!CFG) setup('点数の計算の部品（settei.js）を読めませんでした。少し待ってから、開き直してください。'); return; }
@@ -1451,6 +1470,7 @@ async function load() {
   try {
     const j = await getApi(api + '?kai=' + encodeURIComponent(c.kai));
     if (j.ok && j.data && j.data.kai === c.kai) {
+      if (c.heya && HEYA.still(c, j.data)) return;   // 続きに戻した記録は、点数入力へ移る
       same = !!snap && canon(j.data) === canon(snap);
       useData(j.data);
       saveFinal(c, j.data);

@@ -7,8 +7,10 @@
 使い方:
   python kai/tools/kekka.py                    … 受け口から読んで、標準出力に出す
   python kai/tools/kekka.py --data 控え.json   … 受け口の返事（GET の JSON）を保存したファイルから出す（試験用）
+  python kai/tools/kekka.py --group halujan              … 記録ごとに回を分ける会（Halu雀）の、記録の名前の一覧（新しい順。人の名前は出さない）
+  python kai/tools/kekka.py --group halujan --k <記録>   … その記録の結果
   --group で会を選ぶ（既定は halu）。--config / --kumi / --kata は試験用（既定は kai/g/<会>/ の3つ）"""
-import argparse, functools, itertools, json, re, sys, urllib.parse, urllib.request
+import argparse, datetime, functools, itertools, json, re, sys, urllib.parse, urllib.request
 from pathlib import Path
 
 sys.stdout.reconfigure(encoding="utf-8")
@@ -26,14 +28,16 @@ def fpt(n):
 
 
 def table_pts(raws, cfg):
-    """1卓のポイント（0.1単位）。順位点は返し以上の人数で選ぶ（表のとき）。1位にオカ。同点は分けて、余りは起家に近い方へ"""
+    """1卓のポイント（0.1単位）。順位点は返し以上の人数で選ぶ（表のとき）。1位にオカ。同点は分けて、余りは起家に近い方へ。
+    ハコ下なしの半荘（点数の設定の hako が False）は、0点より下を0点として数え、足りなくなった分を1位から引く"""
     M, ret = cfg["mode"], cfg["return"]
     if len(raws) != M:
         return [None] * len(raws)
     u = cfg["uma"]
     if isinstance(u, dict):
         u = u.get(str(sum(1 for r in raws if r >= ret)), u["1"])
-    oka = (ret - cfg["start"]) * M // 100
+    use = [max(r, 0) for r in raws] if cfg.get("hako") is False else raws
+    oka = ((ret - cfg["start"]) * M - (sum(use) - sum(raws))) // 100
     bonus = [round(x * 10) + (oka if i == 0 else 0) for i, x in enumerate(u)]
     order = sorted(range(M), key=lambda i: (-raws[i], i))
     pts, k = [None] * M, 0
@@ -45,7 +49,7 @@ def table_pts(raws, cfg):
         base, rem = s // n, s - (s // n) * n
         for m in range(k, j + 1):
             i = order[m]
-            pts[i] = (raws[i] - ret) // 100 + base + (1 if m - k < rem else 0)
+            pts[i] = (use[i] - ret) // 100 + base + (1 if m - k < rem else 0)
         k = j + 1
     return pts
 
@@ -73,22 +77,36 @@ def junni_split(n, mode):
     return [mode + (1 if i >= k - add else 0) for i in range(k)]
 
 
-# ---- 点数の設定（持ち点・返し点・順位点・差しウマ・チップ） ----
+# ---- 点数の設定（持ち点・返し点・順位点・ハコ下・罰符・差しウマ・チップ） ----
 # taikai.json の settei が true の会だけ。受け口の名簿の P10 から後に置いた設定を読む。置き場の決まりと計算は kai/settei.js と同じ（どちらかを直したら、もう片方も直す）
 def settei_nums(s):
     return [int(x) for x in s.split(",")] if isinstance(s, str) and re.fullmatch(r"-?[0-9]{1,4}(,-?[0-9]{1,4})*", s) else None
 
 
+def settei_uma(s, M):
+    """順位点。着順だけなら並び。浮き（返し点以上の人）の人数で変えるとき（w＋2桁ずつ）は、{"0": 1人浮きと同じ, "1": [1位から], …} の表。形がおかしければ None"""
+    if isinstance(s, str) and re.fullmatch(rf"w([0-9][0-9]){{{(M - 1) ** 2}}}", s):
+        a, t = [int(s[i:i + 2]) for i in range(1, len(s), 2)], {}
+        for k in range(1, M):
+            b = [x if i < k - 1 else -x for i, x in enumerate(a[(k - 1) * (M - 1):k * (M - 1)])]
+            t[str(k)] = [-sum(b)] + b
+        return {"0": t["1"], **t}
+    u = settei_nums(s)
+    return u if u and len(u) == M and sum(u) == 0 else None
+
+
 def settei_at(cfg, roster, r):
-    """r半荘目に使う設定。「f半荘目から」のうち、f が r 以下でいちばん大きいもの。なければ taikai.json の数字（差しウマなし）"""
+    """r半荘目に使う設定。「f半荘目から」のうち、f が r 以下でいちばん大きいもの。なければ taikai.json の数字（ハコ下あり・罰符なし・差しウマなし）。
+    ①の後ろは、「,1」＝ハコ下なし、「,h,b」＝罰符 b ポイント（h: ハコ下あり0・なし1）、その後の「,1」＝飛ばした人がもらう（bapw。なければ1位）"""
     M = cfg["mode"]
     n = M * (M - 1) // 2
-    three = lambda s: s if s and len(s) == 3 else [0, 0, 0]
+    three = lambda x: s if (s := settei_nums(x)) and len(s) == 3 else [0, 0, 0]
     for f in range(min(int(r), 20), 0, -1):
-        a, u, s1, s2 = (settei_nums(roster.get(f"P{10 + (f - 1) * 4 + k}")) for k in range(4))
-        if a and len(a) == 2 and 10 <= a[0] <= a[1] <= 999 and u and len(u) == M and sum(u) == 0:
-            return {"start": a[0] * 100, "return": a[1] * 100, "uma": u, "sashi": [max(0, x) for x in (three(s1) + three(s2))[:n]]}
-    return {"start": cfg["start"], "return": cfg["return"], "uma": cfg["uma"], "sashi": [0] * n}
+        k1, k2, k3, k4 = (roster.get(f"P{10 + (f - 1) * 4 + k}") for k in range(4))
+        m, u = re.fullmatch(r"([0-9]{2,3}),([0-9]{2,3})(?:,(1)|,([01]),([1-9][0-9]?|100)(,1)?)?", k1 or ""), settei_uma(k2, M)
+        if m and 10 <= int(m[1]) <= int(m[2]) and u:
+            return {"start": int(m[1]) * 100, "return": int(m[2]) * 100, "uma": u, "hako": not m[3] and m[4] != "1", "bap": int(m[5] or 0), "bapw": bool(m[6]), "sashi": [max(0, x) for x in (three(k3) + three(k4))[:n]]}
+    return {"start": cfg["start"], "return": cfg["return"], "uma": cfg["uma"], "hako": True, "bap": 0, "bapw": False, "sashi": [0] * n}
 
 
 def settei_pairs(cfg, v):
@@ -104,6 +122,32 @@ def settei_sashi(cfg, v, rec):
             d = w * 10 if raw[a] > raw[b] else -w * 10
             out[a] += d
             out[b] -= d
+    return out
+
+
+def settei_toba(roster, r, p):
+    """p が r半荘目にハコ下になったとき、飛ばした人（P94 から。r文字目）。'P0'＝いない（流局など）、''＝まだ選んでいない"""
+    x = str(roster.get(f"P{93 + pn(p)}") or "")[int(r) - 1:int(r)]
+    return "P" + x if x and x in "01234" else ""
+
+
+def settei_bappu(v, roster, r, rec):
+    """1半荘のハコ下の罰符（0.1単位）{P番号: ポイント}。0点より下の人が、1人ずつ払う。もらうのは1位（同点なら分ける。割り切れない分は前に並んだ方＝起家に近い方）か、飛ばした人（いなければ1位）"""
+    out = {p: 0 for p in rec["p"]}
+    if not v["bap"]:
+        return out
+    top = [p for p, x in zip(rec["p"], rec["raw"]) if x == max(rec["raw"])]
+    pot, w = 0, v["bap"] * 10
+    for p, x in zip(rec["p"], rec["raw"]):
+        if x < 0:
+            q = settei_toba(roster, r, p) if v["bapw"] else ""
+            out[p] -= w
+            if q in out and q != p:
+                out[q] += w
+            else:
+                pot += w
+    for i, p in enumerate(top):
+        out[p] += pot // len(top) + (1 if i < pot % len(top) else 0)
     return out
 
 
@@ -146,19 +190,22 @@ def build(cfg, kumi, data):
     for r in rounds.values():
         for rec in r.values():
             players |= set(rec.get("p", []))
-    # 点数の設定を画面から変えられる会（settei。2026-12-24）は、半荘ごとの設定で計算し、差しウマとチップも合計に足す
+    # 点数の設定を画面から変えられる会（settei。2026-12-24）は、半荘ごとの設定で計算し、罰符・差しウマ・チップも合計に足す
     settei = cfg.get("settei") is True
     at = {r: settei_at(cfg, roster, r) for r in prelim} if settei else {}
-    sashi, chips = {p: 0 for p in players}, {p: 0 for p in players}
+    bap, sashi, chips = {p: 0 for p in players}, {p: 0 for p in players}, {p: 0 for p in players}
+    paid = False   # 罰符を払った人がいるか
     chip = settei_chip(cfg, roster) if settei else {"on": False, "end": None}
     tot, cnt, by = {p: 0 for p in players}, {p: 0 for p in players}, {p: {} for p in players}
     # 平均順位は12倍の整数で持つ（並んだ人は幅の真ん中＝1位と2位で並べば1.5位）。最下位の回数も12倍（並んだ人数で割る）
     pos, last = {p: 0 for p in players}, {p: 0 for p in players}
     for r in prelim:
         for rec in (rounds.get(r) or {}).values():
-            for p, v in (settei_sashi(cfg, at[r], rec) if settei else {}).items():
-                sashi[p] += v
-                tot[p] += v
+            for d, xs in ((bap, settei_bappu(at[r], roster, r, rec)), (sashi, settei_sashi(cfg, at[r], rec))) if settei else ():
+                paid = paid or (d is bap and any(xs.values()))
+                for p, v in xs.items():
+                    d[p] += v
+                    tot[p] += v
             for p, v, w in zip(rec["p"], table_pts(rec["raw"], {**cfg, **at[r]} if settei else cfg), table_places(rec["raw"], M)):
                 if v is None:
                     continue
@@ -286,8 +333,9 @@ def build(cfg, kumi, data):
         for _, rs in itertools.groupby(prelim, key=lambda r: at[r]):
             rs = list(rs)
             v, sp = at[rs[0]], f"{rs[0]}〜{rs[-1]}半荘目" if len(rs) > 1 else f"{rs[0]}半荘目"
-            L.append(f"- 点数の設定（{sp}）: {v['start']:,}点持ち{v['return']:,}点返し・順位点 " + "／".join(fpt(round(x * 10)) for x in v["uma"])
-                     + "・差しウマ " + ("、".join(f"{dn(a)}と{dn(b)} {w}pt" for a, b, w in settei_pairs(cfg, v)) or "なし") + "。")
+            row = lambda u: "／".join(fpt(round(x * 10)) for x in u)
+            L.append(f"- 点数の設定（{sp}）: {v['start']:,}点持ち{v['return']:,}点返し・順位点 " + (row(v["uma"]) if isinstance(v["uma"], list) else "、".join(f"{k}人浮き {row(u)}" for k, u in v["uma"].items() if k != "0"))
+                     + f"・ハコ下{'あり' if v['hako'] else 'なし'}・罰符 " + (f"{v['bap']}pt（{'飛ばした人' if v['bapw'] else '1位'}がもらう）" if v["bap"] else "なし") + "・差しウマ " + ("、".join(f"{dn(a)}と{dn(b)} {w}pt" for a, b, w in settei_pairs(cfg, v)) or "なし") + "。")
         L.append("- チップ: " + (f"1人{chip['start']}枚から・1枚 {chip['rate'] / 10:.1f}pt。" + ("数えた枚数は " + "・".join(f"{dn(f'P{i}')} {e}枚" for i, e in enumerate(chip["end"], 1)) if chip["end"] else "枚数がまだ入っていない（合計に足していない）") if chip["on"] else "なし") + "。")
     if out_last:
         L.append(f"- 途中で抜けた人: {'・'.join(dn(p) for p in out_last)}。")
@@ -299,8 +347,8 @@ def build(cfg, kumi, data):
     for x in rows:
         win = "　優勝" if x["rank"] == 1 and not x["tie"] and not short else ""
         L.append(f"| {x['rank']}{' 同点' if x['tie'] else ''} | {dn(x['p'])}{win} | {x['how']} | {x['val']} |")
-    # 差しウマとチップの列（使った会だけ）
-    ex = ([("差しウマ", sashi)] if any(any(v["sashi"]) for v in at.values()) else []) + ([("チップ", chips)] if chip["end"] else [])
+    # 罰符（払った人がいるときだけ）・差しウマ・チップ（使った会だけ）の列
+    ex = ([("罰符", bap)] if paid else []) + ([("差しウマ", sashi)] if any(any(v["sashi"]) for v in at.values()) else []) + ([("チップ", chips)] if chip["end"] else [])
     L += ["", f"## {yo or '半荘ごと'}の集計", "", "| 順位 | 名前 | " + " | ".join(prelim + [t for t, _ in ex]) + " | 合計 |", "|---|---|" + "---|" * (len(prelim) + len(ex)) + "---|"]
     for p in rk:
         cells = [fpt(by[p][r]) if r in by[p] else ("抜け" if p in rest_by[r] else "お休み" if p in out_by[r] else "") for r in prelim] + [fpt(d[p]) for _, d in ex]
@@ -332,6 +380,35 @@ def kuji_kumi(cfg, kata_path, data):
     return {"kai": cfg["kai"], "kuji": {"date": kata["date"], "n4": n4}, "rounds": K.lottery_rounds(kata, n4)}
 
 
+# ---- 記録ごとに回を分ける会（taikai.json に heya がある会。Halu雀） ----
+# 記録の名前と置き場の決まりは kai/heya.js と同じ（どちらかを直したら、もう片方も直す）
+K_RE = re.compile(r"(\d{4})(0[1-9]|1[0-2])(0[1-9]|[12]\d|3[01])-([34])([01]\d|2[0-3])([0-5]\d)[a-z0-9]{2}")
+
+
+def heya_conf(cfg, k):
+    """記録 k の大会設定（回の名前・人数・日付。3人麻雀は taikai.json の sanma の数字）"""
+    m = K_RE.fullmatch(k)
+    if not m:
+        raise SystemExit("--k の形が違う（結果のページの URL の k= の後。例 20261226-41305bk）")
+    n = int(m[4])
+    return {**cfg, **(cfg["sanma"] if n == 3 else {}), "kai": f"{cfg['heya']}-{k}", "mode": n, "players": n, "date": f"{m[1]}-{m[2]}-{m[3]}"}
+
+
+def heya_list(cfg):
+    """記録の名前（新しい順。一覧から消した記録は出さない）"""
+    ks, gone = set(), set()
+    for y in range(2026, datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=9))).year + 1):
+        for n in itertools.count(1):
+            R = fetch({**cfg, "kai": f"{cfg['heya']}-{y}" + (f"-{n}" if n > 1 else "")}).get("roster") or {}
+            for v in R.values():
+                k = v.split(" ")[0]
+                if K_RE.fullmatch(k):
+                    (gone if " " in v else ks).add(k)
+            if len(R) < 99:
+                break
+    return sorted(ks - gone, reverse=True)
+
+
 def main():
     ap = argparse.ArgumentParser(description="普段の回の結果を保管庫に残す形で出す")
     ap.add_argument("--group", default="halu", help="会（kai/g/<会>/ の設定を使う。既定は halu）")
@@ -339,11 +416,22 @@ def main():
     ap.add_argument("--kumi")
     ap.add_argument("--kata")
     ap.add_argument("--data", help="受け口の返事（GET の JSON。data の中身か、{ok, data} のどちらでもよい）")
+    ap.add_argument("--k", help="記録の名前（記録ごとに回を分ける会だけ。書かなければ、記録の一覧を出す）")
     a = ap.parse_args()
     if not re.fullmatch(r"[a-z0-9-]{1,20}", a.group):
         raise SystemExit("--group は英小文字・数字・- で20字まで")
     gdir = KAI / "g" / a.group
     cfg = json.loads(Path(a.config or gdir / "taikai.json").read_text(encoding="utf-8"))
+    if cfg.get("moved"):
+        raise SystemExit(f"この会は名前が変わった。--group {cfg['moved']} を使う")
+    if cfg.get("heya"):
+        if not a.k:
+            ks = heya_list(cfg)
+            print("\n".join(f"{k}　{k[4:6]}月{k[6:8]}日 {k[10:12]}:{k[12:14]}　{k[9]}人麻雀" for k in ks) or "記録がまだない")
+            return
+        cfg = heya_conf(cfg, a.k)
+    elif a.k:
+        raise SystemExit("--k は、記録ごとに回を分ける会（taikai.json に heya がある会）だけで使う")
     # 人数未定の会（players を書かない。2026-11-17）は、まだ結果を作れない
     if cfg.get("players") is None:
         raise SystemExit("大会設定に players がない（人数未定）。人数が決まって点数が入ってから使う")

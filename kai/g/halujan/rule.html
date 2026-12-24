@@ -1,0 +1,981 @@
+<!DOCTYPE html>
+<html lang="ja" data-theme="miyasui">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#eef1f4">
+<title>Halu雀 ルール（3人麻雀）</title>
+<style>
+:root{--bg:#f7f7f5;--fg:#1c1c1c;--muted:#4f4f4f;--line:#d6d6d2;--field:#8c8c86;--accent:#7a1a1a;--accent-fg:#ffffff;--card:#ffffff;--card2:#f1f1ee;--soft:#faf3e3;--focus:#1a56db;--halu:#1f5c99;--halu-bg:#e8f0fa;--san:#1d6b4f;--san-bg:#e7f4ee;--ok:#146c2e;--ng:#b00020}
+*{box-sizing:border-box}
+html{background:var(--bg)}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:-apple-system,"Hiragino Sans","Hiragino Kaku Gothic ProN","Noto Sans JP","Yu Gothic UI",sans-serif;font-size:17px;line-height:1.8;-webkit-text-size-adjust:100%}
+a{color:var(--accent);text-decoration:underline}
+.wrap{max-width:760px;margin:0 auto;padding:0 16px 84px}
+header{border-bottom:3px solid var(--accent);margin:18px 0 14px;padding-bottom:10px}
+header h1{font-size:1.35rem;margin:0;line-height:1.4}
+/* 見出しは、狭い画面で折り返すときに言葉の切れ目で折り返す（span.w。トップなどと同じ。使いやすさの総点検の指摘18） */
+header h1 .w{display:inline-block}
+header .sub{color:var(--muted);font-size:.9rem}
+.lead{background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:10px 12px;font-size:.98rem}
+h2{font-size:1.15rem;margin:34px 0 12px;padding:10px 14px;background:var(--accent);color:var(--accent-fg);border-radius:8px;position:sticky;top:0;z-index:2;box-shadow:0 2px 6px rgba(0,0,0,.25)}
+h3{font-size:1.08rem;margin:24px 0 8px;border-left:5px solid var(--accent);padding-left:10px}
+p{margin:8px 0}
+strong{color:var(--accent);font-weight:700}
+.tw{overflow-x:auto;margin:10px 0;border:1px solid var(--line);border-radius:8px;background:var(--card)}
+table{border-collapse:collapse;width:100%;background:var(--card);font-size:.98rem}
+th,td{border-bottom:1px solid var(--line);padding:10px 10px;text-align:left;vertical-align:top;line-height:1.55}
+td + td, th + th, th + td{border-left:1px solid var(--line)}
+td:first-child,th:first-child{white-space:nowrap}
+tr:nth-child(even) td{background:var(--card2)}
+th{background:#ececE8;white-space:nowrap;font-weight:700}
+ul,ol{padding-left:1.5em;margin:8px 0}
+li{margin:5px 0}
+nav.toc{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:14px 0}
+nav.toc a{display:inline-block;margin:4px 6px 4px 0;padding:8px 12px;font-size:.95rem;color:var(--fg);background:var(--card2);border:1px solid var(--line);border-radius:999px;text-decoration:none}
+.top{position:fixed;right:12px;bottom:12px;background:var(--accent);color:var(--accent-fg);border-radius:50%;width:48px;height:48px;font-size:1.3rem;font-weight:bold;display:none;align-items:center;justify-content:center;text-decoration:none;box-shadow:0 2px 8px rgba(0,0,0,.3)}.top.on{display:flex}
+:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.pnav{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}
+/* 幅360px未満は、切り替えボタンを3つずつの段にそろえる（トップなどと同じ） */
+@media (max-width:359px){.pnav{display:grid;grid-template-columns:repeat(auto-fit,minmax(86px,1fr))}}
+.pnav a{flex:1 1 auto;text-align:center;padding:10px 4px;white-space:nowrap;font-size:.9rem;border:2px solid var(--accent);border-radius:999px;text-decoration:none;font-weight:700;color:var(--accent);background:var(--card)}
+.pnav a[aria-current=page]{background:var(--accent);color:var(--accent-fg)}
+/* このページだけの部品 */
+.halu,.san{display:inline-block;color:#fff;font-size:.875rem;font-weight:700;border-radius:4px;padding:0 6px;margin-right:4px;vertical-align:2px;line-height:1.6}
+.halu{background:var(--halu)}
+.san{background:var(--san)}
+.hbox,.sbox{border:2px solid;border-radius:10px;padding:10px 12px;margin:12px 0}
+.hbox{background:var(--halu-bg);border-color:var(--halu)}
+.sbox{background:var(--san-bg);border-color:var(--san)}
+.hbox h3{border-left-color:var(--halu);margin-top:12px}
+.sbox h3{border-left-color:var(--san);margin-top:12px}
+.hbox h3:first-child,.sbox h3:first-child{margin-top:4px}
+.yes{color:var(--ok);font-weight:700}
+.no{color:var(--ng);font-weight:700}
+.note{font-size:.92rem;color:var(--muted)}
+.ex{background:var(--card);border:1px dashed var(--line);border-radius:8px;padding:8px 12px;margin:8px 0;font-size:.95rem}
+td.c{text-align:center;white-space:nowrap}
+table td.yk{white-space:normal;word-break:keep-all;overflow-wrap:anywhere;min-width:5em}
+.src{font-size:.88rem;color:var(--muted);border-top:1px solid var(--line);margin-top:34px;padding-top:10px}
+/* 章はたたむ箱に入れる（開いておくのは1章だけ）。開いた章の見出しは、画面の上に残る */
+details.ch{margin:10px 0 0}
+details.ch[open]{margin-bottom:28px}
+details.ch>summary{position:sticky;top:0;z-index:2;display:flex;align-items:center;gap:10px;list-style:none;cursor:pointer;padding:10px 14px;background:var(--accent);color:var(--accent-fg);border-radius:8px;box-shadow:0 2px 6px rgba(0,0,0,.25)}
+details.ch>summary::-webkit-details-marker{display:none}
+details.ch>summary::before{content:'▸';flex:0 0 auto}
+details.ch[open]>summary::before{content:'▾'}
+details.ch>summary h2{margin:0;padding:0;background:none;color:inherit;box-shadow:none;position:static;border-radius:0}
+details.ch[open]>summary{margin-bottom:12px}
+/* ルールの質問。狭い画面は、聞くボタンを入力欄の下に出す */
+.qbox{background:var(--card);border:2px solid var(--accent);border-radius:12px;padding:12px 14px;margin:12px 0}
+.qbox label{display:block;font-weight:700;margin:0 0 6px}
+.qrow{display:flex;gap:8px}
+.qrow input{flex:1 1 auto;min-width:0;min-height:44px;padding:10px;font-size:1.05rem;font-family:inherit;border:2px solid var(--field);border-radius:8px;background:#fff;color:var(--fg);-webkit-appearance:none;appearance:none}
+.qrow button{flex:0 0 auto;min-height:44px;padding:10px 18px;font-size:1.05rem;font-family:inherit;font-weight:700;border:0;border-radius:8px;background:var(--accent);color:var(--accent-fg);cursor:pointer}
+.qbox .note{margin-top:6px;line-height:1.6}
+.qex button{margin:6px 6px 0 0;min-height:44px;padding:6px 12px;font-size:.9rem;font-family:inherit;color:var(--fg);background:var(--card2);border:1px solid var(--line);border-radius:999px;cursor:pointer}
+.qhit{border-left:4px solid var(--accent);background:var(--soft);border-radius:0 8px 8px 0;padding:8px 10px;margin:10px 0 0}
+.qhit .qsec{font-size:.875rem;color:var(--muted);line-height:1.5;margin-bottom:2px}
+.qhit .tw{margin:6px 0}
+.qgo{margin-top:6px;padding:4px 12px;min-height:44px;font-size:.88rem;font-family:inherit;color:var(--accent);background:var(--card);border:1px solid var(--accent);border-radius:999px;cursor:pointer}
+.qmark,tr.qmark td{background:#fff1b8 !important}
+@media (max-width:420px){.qrow{flex-wrap:wrap}.qrow input,.qrow button{flex:1 1 100%}}
+</style>
+<!-- 会のデザイン（taikai.json の theme と同じ名前。ここと <html data-theme> と帯の色 theme-color をじかに書く＝初めての端末でも最初からこの見た目で出る） -->
+<link rel="stylesheet" href="../../theme/miyasui.css">
+<script src="../../fresh.js" defer></script>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1 id="ttl">🀄 Halu雀 ルール</h1>
+    <div class="sub">3人麻雀のルールです。第5回 三麻Halu杯と同じです（大会の進め方と、点数の設定を除く）。2026年12月24日版。</div>
+  </header>
+  <nav class="pnav" aria-label="ページ切り替え"><a class="hy" href="../../?g=halujan">トップ</a></nav>
+  <!-- 点数の設定（持ち点・返し点・順位点・ハコ下・罰符・差しウマ・チップ）。中身は kai/settei.js の box が作る（2026-12-24 主催「点数の設定を変えられるようにして」「ルールの上段に入れて」） -->
+  <section id="settei" aria-labelledby="settei-h"><h2 id="settei-h">点数の設定</h2><p id="settei-w">いまの設定を読み込んでいます…</p></section>
+  <section class="qbox" aria-label="ルールの質問">
+    <form id="qf" autocomplete="off" role="search">
+      <label for="qa">ルールの質問</label>
+      <div class="qrow"><input id="qa" type="search" enterkeyhint="search" placeholder="例: 北は抜きドラ？"><button type="submit">聞く</button></div>
+    </form>
+    <div class="note">聞いた言葉が入っている決まりを、このページの中から探して出します。</div>
+    <div class="qex" id="qex"><button type="button">北は抜きドラ？</button><button type="button">ツモ損はある？</button><button type="button">ダブロンは？</button><button type="button">親が流れるのは？</button><button type="button">チョンボしたら？</button><button type="button">場決めは？</button></div>
+    <div id="qres" aria-live="polite" hidden></div>
+  </section>
+  <p class="lead">一般的な3人麻雀のやり方と、一般的な競技ルールを合わせたルールです。<span class="san">3麻</span> の印は3人麻雀だけの決まり、<span class="halu">Halu雀</span> の印は、この会だけの決まりです。まず「1. 早見表」を見てください。</p>
+  <nav class="toc" id="toc"></nav>
+  <main id="content">
+
+<h2 id="s1">1. 早見表</h2>
+<p>よく聞かれる「ありなし」の一覧です。</p>
+<div class="tw"><table>
+<thead><tr><th>項目</th><th>この会</th></tr></thead>
+<tbody>
+<tr><td>人数と牌</td><td><span class="san">3麻</span> 3人で打つ。2萬〜8萬を抜いた108枚</td></tr>
+<tr><td>持ち点</td><td id="q-start">このページの一番上の「点数の設定」で決めます</td></tr>
+<tr><td>ハコ下</td><td id="q-hako">このページの一番上の「点数の設定」で決めます</td></tr>
+<tr><td>ハコ下の罰符</td><td id="q-bap">このページの一番上の「点数の設定」で決めます</td></tr>
+<tr><td>差しウマ</td><td id="q-sashi">このページの一番上の「点数の設定」で決めます</td></tr>
+<tr><td>チップ</td><td id="q-chip">このページの一番上の「点数の設定」で決めます</td></tr>
+<tr><td>進め方</td><td>半荘の数は決めない。終わるたびに点数を入れて、全部の半荘の合計ポイントで順位を決める</td></tr>
+<tr><td>北</td><td><span class="halu">Halu雀</span> 抜きドラ<span class="no">なし</span>　ふつうの字牌として使う（役牌ではない）</td></tr>
+<tr><td>チー</td><td><span class="san">3麻</span> <span class="no">なし</span>　ポンとカンはできる</td></tr>
+<tr><td>ツモ損</td><td><span class="halu">Halu雀</span> <span class="no">なし</span>　ツモは、ロンの点を残りの2人で折半して払う（<a href="tensu.html">点数早見表</a>）</td></tr>
+<tr><td>赤ドラ</td><td><span class="yes">あり</span>　5筒・5索が1枚ずつ</td></tr>
+<tr><td>喰いタン</td><td><span class="yes">あり</span>　鳴いても断么九（タンヤオ）がつく</td></tr>
+<tr><td>後付け</td><td><span class="yes">あり</span>　アガった時に役が1つあればよい</td></tr>
+<tr><td class="yk">一発（イッパツ）・裏ドラ</td><td><span class="yes">あり</span></td></tr>
+<tr><td>槓ドラ・槓裏</td><td><span class="yes">あり</span>　槓ドラはカンした時点ですぐめくる</td></tr>
+<tr><td>途中流局</td><td><span class="no">なし</span>　九種九牌・四開槓でも続ける</td></tr>
+<tr><td class="yk">流し満貫（ナガシマンガン）</td><td><span class="no">なし</span></td></tr>
+<tr><td class="yk">人和（レンホー）</td><td><span class="no">なし</span></td></tr>
+<tr><td>ダブロン</td><td><span class="halu">Halu雀</span> <span class="yes">あり</span>　2人ともアガれる。頭ハネなし（場のリーチ棒は2人で山分け。本場は2人に半分ずつ）</td></tr>
+<tr><td>トビ終了</td><td><span class="halu">Halu雀</span> <span class="yes">あり</span>　0点未満（マイナス）になったら、その局で終わる</td></tr>
+<tr><td>1,000点未満のリーチ</td><td><span class="halu">Halu雀</span> <span class="yes">できる</span>　リーチ棒でマイナスになっても、その局は続ける</td></tr>
+<tr><td>数え役満</td><td><span class="yes">あり</span>　13翻以上は役満（ドラも数える。何翻でも役満1つ分）</td></tr>
+<tr><td>ダブル役満</td><td>違う役満が2つ重なった時だけ<br><span class="note">四暗刻単騎・国士13面待ちなどは役満1つ</span></td></tr>
+<tr><td>切り上げ満貫</td><td><span class="yes">あり</span>　30符4翻・60符3翻は満貫</td></tr>
+<tr><td>食い替え</td><td><span class="no">禁止</span>　するとアガリ放棄</td></tr>
+<tr><td>連荘</td><td><span class="halu">Halu雀</span> 東場は、親のアガリだけで連荘。流局したら親が流れる（親が聴牌でも）<br>南場は、親のアガリか聴牌で連荘。親がノーテンなら親が流れる<br><span class="note">南3局の親は、アガってトップ（同点のトップも含む）ならアガリやめができる。テンパイやめはなし</span></td></tr>
+<tr><td>西入（延長）</td><td><span class="no">なし</span>　南3局で終わり</td></tr>
+<tr><td>ノーテン罰符</td><td>場に3,000点</td></tr>
+<tr><td>本場</td><td><span class="halu">Halu雀</span> 1本につき1,000点（ツモは1人500点）</td></tr>
+<tr><td>チョンボ</td><td><span class="halu">Halu雀</span> ノーテンリーチだけ。流局したら満貫払い（子8,000点・親12,000点）。誰かがアガれば罰なし<br>フリテンのロンはアガリ放棄。ほかの間違いは注意して続ける（山を壊したら、その局はやり直し）</td></tr>
+<tr><td>場決め</td><td><span class="halu">Halu雀</span> <span class="yes">あり</span>　半荘ごとに牌を引いて席を決める。起家はサイコロで決める</td></tr>
+<tr><td>時間制限</td><td><span class="no">なし</span>　最後まで打つ</td></tr>
+<tr><td>合計の同点</td><td><span class="halu">Halu雀</span> 平均順位が上（数字が小さい）の人が上位。それも同じなら3着率が低い人</td></tr>
+</tbody></table></div>
+
+<h2 id="s2">2. 3人麻雀の決まり</h2>
+<div class="sbox">
+<h3>牌と席</h3>
+<ul>
+<li>2萬〜8萬は使いません。萬子は1萬と9萬だけです。</li>
+<li>筒子・索子・字牌は、4人麻雀と同じです。</li>
+<li>席は東家・南家・西家の3人です。北家はいません。</li>
+<li>東場・南場とも3局ずつです（東1〜東3局・南1〜南3局）。</li>
+<li>ドラ表示牌が1萬ならドラは9萬、9萬ならドラは1萬です。</li>
+</ul>
+
+<h3>チーはなし</h3>
+<ul>
+<li>チーはできません。ポンとカンはできます。</li>
+<li>鳴いた牌は、取った相手が座っている方向（左・向かい・右）に向けて置きます（6章）。</li>
+</ul>
+
+<h3>北はふつうの字牌（抜きドラなし）</h3>
+<ul>
+<li><span class="halu">Halu雀</span> 北は抜きドラにしません。ほかの字牌と同じように使います。</li>
+<li>北は役牌になりません（場風は東か南、自風は東・南・西です）。</li>
+<li>ドラ表示牌が西のときは、北がドラです。</li>
+</ul>
+
+<h3>ツモ損なし（ロンの点を折半）</h3>
+<ul>
+<li><span class="halu">Halu雀</span> ツモアガリでも、ロンより少なくなりません。</li>
+<li>ツモは、ロンの点を残りの2人で半分ずつ払います。子のツモも親のツモも、2人は同じ点を払います。</li>
+<li>半分に100点未満が出るときは、100点に切り上げます。</li>
+<li>平和ツモは20符です。20符のロンはありませんが、20符で数えたロンの点の半分を払います。</li>
+<li>1人が払う点は、<a href="tensu.html">点数早見表のページ</a>にあります。ロンの点数は、4人麻雀と同じです。</li>
+<li>本場の分も、ツモは2人で半分ずつ払います（ロン1,000点、ツモは1人500点）。</li>
+</ul>
+<div class="ex">例: 子の満貫ツモ → 親と子が4,000点ずつ（合計8,000点）<br>例: 親の満貫ツモ → 子2人が6,000点ずつ（合計12,000点）<br>例: 子の40符1翻ツモ → 親と子が700点ずつ（ロン1,300点の半分650点を切り上げ）<br>例: 子の平和ツモ（20符2翻） → 親と子が700点ずつ（20符2翻で数えたロン1,300点の半分650点を切り上げ）</div>
+
+<h3>ノーテン罰符（場に3,000点）</h3>
+<div class="tw"><table>
+<thead><tr><th>聴牌の人数</th><th>払う・もらう</th></tr></thead>
+<tbody>
+<tr><td>1人</td><td>ノーテン2人が1,500点ずつ払い、聴牌者が3,000点もらう</td></tr>
+<tr><td>2人</td><td>ノーテン1人が3,000点払い、聴牌者が1,500点ずつもらう</td></tr>
+<tr><td>0人・3人</td><td>やり取りなし</td></tr>
+</tbody></table></div>
+
+<h3>3人麻雀でできない役</h3>
+<ul>
+<li>三色同順はできません（萬子の順子が作れないため）。</li>
+<li>一気通貫・清一色・九蓮宝灯は、筒子か索子だけです。</li>
+<li>三色同刻は、1か9の刻子だけです。</li>
+<li>断么九は、筒子・索子の2〜8だけで作ります。</li>
+<li>国士無双・小四喜・大四喜には北が要ります。</li>
+</ul>
+
+<h3>ダブロンあり（頭ハネなし）</h3>
+<ul>
+<li><span class="halu">Halu雀</span> 1つの捨て牌に2人がロンしたら、2人ともアガれます。</li>
+<li>放銃した人が、2人にそれぞれの点数を払います。</li>
+<li>本場は、1本につき500点ずつ、放銃した人が2人に払います。</li>
+<li>場にあるリーチ棒は、アガった2人で山分けします（1本なら500点ずつ）。その局に出た分も、前の局から残っている分（供託）も、全部です。</li>
+<li>アガった2人の中に親がいれば、親の連荘です。</li>
+</ul>
+<div class="ex">例: 子の捨て牌に、親（12,000点）と子（3,900点）がロン → 放銃した子が合わせて15,900点を払う<br>例: 同じアガリが1本場なら → 放銃した子が親に12,500点、子に4,400点を払う（合わせて16,900点）<br>例: 場にリーチ棒が3本（その局の2本と、前の局からの1本）→ アガった2人が1,500点ずつ取る</div>
+</div>
+
+<h2 id="s3">3. この会だけの決まり</h2>
+<div class="hbox">
+<h3>チョンボはノーテンリーチだけ（流局したら満貫払い）</h3>
+<p>点棒の罰（満貫払い）があるのは、ノーテンリーチ（聴牌していないリーチ）だけです。ほかのチョンボは、点棒の罰なしで続けます（下の2つ）。</p>
+<div class="tw"><table>
+<thead><tr><th>局の終わり方</th><th>ノーテンリーチの扱い</th></tr></thead>
+<tbody>
+<tr><td>誰かがアガった</td><td>ふつうのアガリと同じです。罰（満貫払い）はありません</td></tr>
+<tr><td>流局した</td><td>ノーテンリーチの人が満貫払いをします（下の表）。聴牌・ノーテンの点棒のやり取りはしません</td></tr>
+</tbody></table></div>
+<p>満貫払いは、満貫ツモと同じ払い方です。2人に同じ点を払います（親かぶりなし）。</p>
+<div class="tw"><table>
+<thead><tr><th>ノーテンリーチの人</th><th>払い方</th><th>合計</th></tr></thead>
+<tbody>
+<tr><td>子</td><td>親と子に4,000点ずつ</td><td>8,000点</td></tr>
+<tr><td>親</td><td>子2人に6,000点ずつ</td><td>12,000点</td></tr>
+</tbody></table></div>
+<ul>
+<li>流局した後の親は、ふつうの流局と同じです（4章の「連荘と本場」）。親がノーテンリーチの時は、親が移ります。</li>
+<li>聴牌は宣言しますが、点棒のやり取りはしません。半荘が続くときは、本場を1本積みます。</li>
+<li>リーチ棒はふつうと同じです。アガった人がもらい、流局なら供託として場に残ります。</li>
+</ul>
+
+<h3>フリテンのロンはアガリ放棄</h3>
+<p>フリテンなのに「ロン」と言って、手牌を開けた時です。多面待ちのアガリ牌に気付かなかった時などです。チョンボにはせず、点棒の罰はありません。</p>
+<div class="ex">例: 5面待ちに気付かず、リーチ後にアガリ牌を見逃していた → 後で「ロン」と言って開けた<br>例: 待ちの一部を自分で捨てていた → ほかの待ちの牌で「ロン」と言って開けた</div>
+<ul>
+<li>開けた手牌を戻して、その局の終わりまでアガリ放棄です（14章）。</li>
+<li>流局した時は、手が聴牌なら聴牌と認めます。</li>
+</ul>
+
+<h3>ほかのチョンボは注意して続ける</h3>
+<p>ノーテンリーチとフリテンのロンのほかは、注意して続けます。点棒の罰はありません。</p>
+<div class="tw"><table>
+<thead><tr><th>間違い</th><th>続け方</th></tr></thead>
+<tbody>
+<tr><td>誤アガリ</td><td>アガれない手（役がない・形がそろっていない）で「ロン」「ツモ」と言い、手牌を開けた。手牌を戻して続けます。その局もアガれます</td></tr>
+<tr><td>リーチ後の暗槓</td><td>リーチ後に、手の形が変わる暗槓をした。カンはそのままで続けます。その局もアガれます</td></tr>
+<tr><td>山や手牌を崩した</td><td>元に戻して続けます</td></tr>
+<tr><td>山を壊して戻せない</td><td>その局はやり直しです。同じ親・同じ本場で配り直します。その局に出たリーチ棒は戻し、前の局からの供託は場に残します</td></tr>
+<tr><td>アガリ放棄中の鳴き</td><td>アガリ放棄なのにポン・カン・リーチをした。なかったことにして、アガリ放棄のまま続けます</td></tr>
+</tbody></table></div>
+
+<h3>場決めあり・起家はサイコロ</h3>
+<ul>
+<li>半荘ごとに牌を引いて席を決めます。</li>
+<li>使う牌は、東・南・西と白の4枚です。</li>
+<li>引いた牌の席に座ります。牌は1枚余ります。</li>
+<li>白を引いた人は、東の席に座ります。東を引いた人もいれば、その人は余った牌の席に座ります。</li>
+<li>白が余ったときは、全員が引いた牌の席に座ります。</li>
+</ul>
+<div class="ex">例: Aが白、Bが東、Cが西を引き、南が余った → Aが東、Bが南、Cが西の席</div>
+<ul>
+<li>席が決まったら、東の席の人がサイコロを2個振って起家を決めます。</li>
+<li>出た目を自分から反時計回りに数えます。1・4・7・10は自分、2・5・8・11は下家、3・6・9・12は上家が起家です。</li>
+<li>点数入力ページの名前の並び順は、席ではありません。</li>
+</ul>
+
+<h3>トビ終了あり</h3>
+<ul>
+<li>局が終わって点棒をやり取りした後に、誰かの持ち点が0点未満（マイナス）なら、その局で半荘を終わります。</li>
+<li>0点ちょうどなら、続けます。</li>
+<li>マイナスになった分をどう計算するか（ハコ下）と、ハコ下の罰符は、12章で決めています。</li>
+<li>トビで終わった時も、場に残ったリーチ棒はトップが取ります。</li>
+<li>持ち点が1,000点未満でも、リーチできます（5章）。</li>
+</ul>
+
+<h3>順位の決め方</h3>
+<ul>
+<li>半荘の数は決めません。全部の半荘のポイントを足した合計で、順位を決めます。</li>
+<li>ハコ下の罰符・差しウマ・チップを使う日は、そのポイントも合計に足します（12章）。</li>
+<li>合計が同点なら、平均順位が上（数字が小さい）の人が上位です。</li>
+</ul>
+<div class="ex">例: Aさんの着順が 1・3・2・3・2・1位なら平均順位は2.0、Bさんが 1・2・2・1・2・3位なら1.83 → 合計が同じなら、Bさんが上位</div>
+<ul>
+<li>平均順位も同じなら、3着率（3着になった半荘の割合）が低い人が上位です。それも同じなら、同じ順位です。</li>
+<li>半荘の中で同じ点棒で並んだ人は、並んだ順位を分けて数えます。1位と2位で並べば、2人とも1.5位です。2位と3位で並べば、3着は0.5回ずつです。</li>
+</ul>
+
+<h3>点数の記録</h3>
+<ul>
+<li>1人がトップページで3人の名前を入れて、記録を始めます。ほかの人は、QRを読んで同じ記録に入ります。</li>
+<li>半荘が終わるたびに、1人が <a class="hy-score" href="../../?g=halujan">点数入力ページ</a> に3人の点棒を入れます。</li>
+<li>送ると、次の半荘に進みます。半荘は20回まで入れられます。</li>
+<li>間違えたときは、その半荘を選んで、入れ直すか取り消します。</li>
+<li>マイナスの点棒も、そのまま入れてください。</li>
+<li>ノーテンリーチの満貫払いは、流局した時に点棒で払います。払った後の点棒を入れます。</li>
+<li>ポイントは自動で計算されます。計算のしかたは「12. 順位点とポイント」です。</li>
+<li>全部の半荘が終わったら、点数入力ページの「完了して、本日の結果を見る」を押します。</li>
+</ul>
+</div>
+
+<h2 id="s4">4. 1局の流れ</h2>
+<h3>親と局の進み方</h3>
+<ul>
+<li>半荘は東場と南場の2周です。どちらも3局ずつです。</li>
+<li>親は起家から順に、下家（次の番の人）へ移ります。</li>
+<li>1局は、アガリか流局で終わります（<span class="halu">Halu雀</span> 山を壊すなどして続けられない時は、その局をやり直す。3章）。</li>
+<li>洗牌（牌をかき混ぜること）はしません。局が終わったら、すぐ牌を卓の中へ流します。</li>
+</ul>
+
+<h3>流局と聴牌</h3>
+<ul>
+<li>最後の牌までアガリがなければ流局です。途中で流局することはありません。</li>
+<li>聴牌の宣言は、東家・南家・西家の順です。手牌を開けて見せます。</li>
+<li>役がなくても、形が聴牌なら聴牌と認めます（形式聴牌）。</li>
+<li>聴牌していても「ノーテン」と言って伏せてかまいません。</li>
+<li>自分の手牌と鳴いた牌だけでアガリ牌を4枚使っている待ちは、聴牌と認めません。</li>
+<li>ノーテン罰符は、2章の表のとおりです（場に3,000点）。</li>
+</ul>
+
+<h3>連荘と本場</h3>
+<ul>
+<li>親がアガると連荘です。</li>
+<li><span class="halu">Halu雀</span> 東場は、流局すると親が移ります。親が聴牌でも連荘しません。</li>
+<li><span class="halu">Halu雀</span> 南場は、親が聴牌で流局すると連荘です。親がノーテンなら、親が移ります。</li>
+<li>南3局で親が移る時は、そこで半荘が終わります。</li>
+<li><span class="halu">Halu雀</span> 南3局の親（ラス親）は、アガってトップなら、その局で半荘を終わりにできます（アガリやめ）。ほかの人と同点のトップも、トップに入ります。続けるかは親が決めます。</li>
+<li>テンパイやめはできません。</li>
+<li>流局して親が移る時は、本場を1本積みます。</li>
+<li><span class="halu">Halu雀</span> 本場1本につき、ロンは1,000点を足します。ツモは1人500点ずつ足します。</li>
+<li>子がアガると、本場は0本に戻ります。</li>
+<li>本場は卓の表示だけで数えます。百点棒は出しません。</li>
+</ul>
+
+<h3>海底と河底</h3>
+<ul>
+<li>海底牌（最後にツモる牌）を引いた人は、カンとリーチができません。</li>
+<li>海底牌を引いてアガらなければ、1枚捨てます。これが河底牌です。</li>
+<li>河底牌は、ポン・カンできません。ロンはできます。</li>
+</ul>
+
+<h2 id="s5">5. リーチ</h2>
+<ul>
+<li>門前（鳴いていない）なら、リーチをかけられます。</li>
+<li>「リーチ」と言って、捨て牌を横に向け、千点棒を1本出します。</li>
+<li>リーチの宣言牌でロンされなければ、リーチ成立です。</li>
+<li>フリテンでもリーチできます。ツモ番が残っていなくてもリーチできます。</li>
+<li><span class="halu">Halu雀</span> 持ち点が1,000点未満でもリーチできます。リーチ棒を出してマイナスになっても、その局は続けます。</li>
+<li>宣言牌がポン・カンされたら、次の捨て牌を横に向けます。</li>
+<li>リーチ後にアガリ牌を見逃してもかまいません。その後はフリテンになり、ツモでしかアガれません。</li>
+<li><span class="halu">Halu雀</span> フリテンに気付かず「ロン」と言って手牌を開けたら、アガリ放棄です。点棒の罰はありません（3章）。</li>
+<li>リーチ後の暗槓は、手の形（面子の組み合わせ）が変わらない時だけできます。</li>
+</ul>
+<h3>取り消しとリーチ棒</h3>
+<ul>
+<li>「リーチ」と言っても、牌を捨てる前なら取り消せます。ただし、その局はアガリ放棄です。</li>
+<li>牌を捨てた後は取り消せません。</li>
+<li>リーチ棒は、その後にアガった人が取ります。</li>
+<li>最後の局が流局で終わったら、場のリーチ棒はトップが取ります。</li>
+<li>聴牌していないリーチ（ノーテンリーチ）はチョンボです。流局したら満貫払いです（3章）。</li>
+</ul>
+
+<h2 id="s6">6. 鳴き（ポン・カン）</h2>
+<h3>どれが優先か</h3>
+<p>同時に声がかかったら、<b>ロン → ポン・カン</b> の順に優先します。</p>
+<ul>
+<li>通らなかった鳴きは、罰則になりません。</li>
+</ul>
+
+<h3>ポン</h3>
+<ul>
+<li>誰の捨て牌でもポンできます。</li>
+<li>取った牌を横に向けて置きます。向きで、取った相手が座っている方向を示します。</li>
+</ul>
+<div class="tw"><table>
+<thead><tr><th>取った相手の席</th><th>ポン</th><th>大明槓</th></tr></thead>
+<tbody>
+<tr><td>左</td><td>左端を横に</td><td>左端を横に</td></tr>
+<tr><td>向かい</td><td>真ん中を横に</td><td>左から2番目を横に</td></tr>
+<tr><td>右</td><td>右端を横に</td><td>右端を横に</td></tr>
+</tbody></table></div>
+
+<h3>食い替えは禁止</h3>
+<p>ポンした直後に、ポンした牌と同じ牌を捨てることです。するとアガリ放棄になります。</p>
+<div class="ex">例: 手に5筒が3枚あり、5筒をポンして、残りの5筒を捨てる → 食い替え</div>
+
+<h3>カン</h3>
+<div class="tw"><table>
+<thead><tr><th>種類</th><th>やり方</th></tr></thead>
+<tbody>
+<tr><td class="yk">暗槓（アンカン）</td><td>ツモの後、手の中の4枚を見せる。両端（または内側2枚）を伏せて右に出す</td></tr>
+<tr><td class="yk">加槓（カカン）</td><td>ツモの後、ポンした3枚に4枚目を重ねる</td></tr>
+<tr><td class="yk">大明槓（ダイミンカン）</td><td>人の捨て牌で、手の中の3枚と合わせて4枚にする</td></tr>
+</tbody></table></div>
+<ul>
+<li>カンをしたら、王牌の最後から嶺上牌を1枚ツモります。</li>
+<li>槓ドラは、カンした時点ですぐにめくります（暗槓も明槓も同じ）。</li>
+<li>1局のカンは、全員合わせて4回までです。</li>
+<li>加槓の牌でロンされたら（搶槓）、そのカンはなかったことになり、槓ドラもめくりません。</li>
+<li>暗槓の牌では、どんな手でも搶槓できません（国士無双でも不可）。</li>
+</ul>
+
+<h3>鳴いた牌の置き場所</h3>
+<ul>
+<li>鳴いた牌は自分の右側に置きます。複数あれば、手前から奥へ鳴いた順に並べます。暗槓も同じ場所です。</li>
+</ul>
+
+<h2 id="s7">7. アガリとフリテン</h2>
+<h3>アガリの形</h3>
+<ul>
+<li>4面子＋1雀頭、七対子、国士無双の3つです。</li>
+<li>役が1つ以上ないとアガれません（一翻縛り）。</li>
+<li>ツモなら「ツモ」、ロンなら「ロン」と言って手牌を開けます。</li>
+<li>ツモの時は、まずアガリ牌を見せてから手牌を開けます。</li>
+<li>嶺上牌でのアガリは、すべてツモアガリです。</li>
+<li>アガリの確認が終わるまで、手牌・捨て牌・山を崩さないでください。</li>
+</ul>
+
+<h3>ダブロンあり</h3>
+<p><span class="halu">Halu雀</span> 1つの牌に2人がロンしたら、2人ともアガれます。払い方と、本場・リーチ棒の取り方は2章です。</p>
+
+<h3>フリテン</h3>
+<p>フリテンの時は、ツモでしかアガれません。</p>
+<div class="tw"><table>
+<thead><tr><th>種類</th><th>どんな時</th><th>いつ解ける</th></tr></thead>
+<tbody>
+<tr><td>捨て牌</td><td>自分の捨て牌にアガリ牌がある</td><td>待ちが変わるまで</td></tr>
+<tr><td>同巡内</td><td>アガリ牌が出たのにロンしなかった</td><td>自分がツモって捨てた時</td></tr>
+<tr><td>リーチ後</td><td>リーチ後にアガリ牌を見逃した</td><td>その局の終わりまで解けない</td></tr>
+</tbody></table></div>
+<p class="note"><span class="halu">Halu雀</span> フリテンなのに「ロン」と言って手牌を開けたら、アガリ放棄です。点棒の罰はありません（3章）。</p>
+
+<h3>役の重なり</h3>
+<ul>
+<li>一緒に成り立つ役は、すべて重ねて数えます。</li>
+<li>嶺上開花と海底摸月は重なりません。</li>
+</ul>
+
+<h2 id="s8">8. ドラ</h2>
+<div class="tw"><table>
+<thead><tr><th>種類</th><th>決め方</th></tr></thead>
+<tbody>
+<tr><td>表ドラ</td><td>ドラ表示牌の次の牌。萬子は 1萬→9萬→1萬。字牌は 東→南→西→北→東、白→発→中→白 の順</td></tr>
+<tr><td>槓ドラ</td><td>カンのたびに、表示牌を1枚ずつ増やす</td></tr>
+<tr><td>裏ドラ</td><td>リーチした人のアガリだけ。表示牌の下の牌で見る。槓ドラの下も見る</td></tr>
+<tr><td>赤ドラ</td><td>赤い5筒・5索が1枚ずつ</td></tr>
+</tbody></table></div>
+<ul>
+<li>ドラは1枚につき1翻です。</li>
+<li>ドラは役ではありません。ドラだけではアガれません。</li>
+</ul>
+
+<h2 id="s9">9. 役の一覧</h2>
+<p><b>門前</b>＝鳴くとつかない役。<b>喰い下がり</b>＝鳴くと1翻下がる役です。3人麻雀でできない役は2章です。</p>
+<h3>1翻</h3>
+<div class="tw"><table>
+<thead><tr><th>役</th><th>条件</th></tr></thead>
+<tbody>
+<tr><td class="yk">立直（リーチ）</td><td>門前。上の5章</td></tr>
+<tr><td class="yk">一発（イッパツ）</td><td>門前。リーチから1巡以内にアガる</td></tr>
+<tr><td class="yk">門前清自摸和（メンゼンツモ）</td><td>門前でツモアガリ</td></tr>
+<tr><td class="yk">平和（ピンフ）</td><td>門前。4面子すべて順子・雀頭が役牌でない・両面待ち</td></tr>
+<tr><td class="yk">断么九（タンヤオ）</td><td>筒子・索子の2〜8だけで作る。鳴いてもよい</td></tr>
+<tr><td class="yk">一盃口（イーペーコー）</td><td>門前。同じ順子を2組</td></tr>
+<tr><td class="yk">役牌（ヤクハイ）</td><td>三元牌・場風・自風の刻子（1つにつき1翻）。北は役牌でない</td></tr>
+<tr><td class="yk">海底摸月（ハイテイモーユエ）</td><td>最後の牌でツモアガリ</td></tr>
+<tr><td class="yk">河底撈魚（ホウテイラオユイ）</td><td>最後の捨て牌でロン</td></tr>
+<tr><td class="yk">嶺上開花（リンシャンカイホウ）</td><td>カンの後の嶺上牌でツモアガリ</td></tr>
+<tr><td class="yk">搶槓（チャンカン）</td><td>人の加槓の牌でロン</td></tr>
+</tbody></table></div>
+<ul class="note">
+<li>平和のツモは、ツモの符をつけず20符です。門前清自摸和とも重なります。</li>
+<li>一発の権利がある時に搶槓でアガると、一発と搶槓が重なります。槓ドラはのりません。</li>
+</ul>
+
+<h3>2翻</h3>
+<div class="tw"><table>
+<thead><tr><th>役</th><th>条件</th></tr></thead>
+<tbody>
+<tr><td class="yk">ダブル立直（ダブルリーチ）</td><td>門前。最初の捨て牌でリーチ（それまでに鳴きがない）</td></tr>
+<tr><td class="yk">七対子（チートイツ）</td><td>門前。7種類の対子。25符で計算</td></tr>
+<tr><td class="yk">一気通貫（イッキツウカン）</td><td>筒子か索子で123・456・789。喰い下がり1翻</td></tr>
+<tr><td class="yk">全帯么九（チャンタ）</td><td>全部の面子と雀頭に1・9・字牌が入る。喰い下がり1翻</td></tr>
+<tr><td class="yk">対々和（トイトイホー）</td><td>4面子すべて刻子</td></tr>
+<tr><td class="yk">三暗刻（サンアンコー）</td><td>暗刻が3つ</td></tr>
+<tr><td class="yk">三色同刻（サンショクドウコー）</td><td>萬・筒・索で同じ数の刻子（1か9だけ）</td></tr>
+<tr><td class="yk">三槓子（サンカンツ）</td><td>カンが3つ</td></tr>
+<tr><td class="yk">小三元（ショウサンゲン）</td><td>三元牌の2つが刻子、1つが雀頭</td></tr>
+<tr><td class="yk">混老頭（ホンロウトウ）</td><td>1・9・字牌だけで作る</td></tr>
+<tr><td class="yk">連風牌（ダブトン・ダブナン）</td><td>場風と自風が同じ牌の刻子（東場の東家の東・南場の南家の南）</td></tr>
+</tbody></table></div>
+
+<h3>3翻・6翻</h3>
+<div class="tw"><table>
+<thead><tr><th>役</th><th>翻</th><th>条件</th></tr></thead>
+<tbody>
+<tr><td class="yk">二盃口（リャンペーコー）</td><td class="c">3</td><td>門前。一盃口を2組</td></tr>
+<tr><td class="yk">混一色（ホンイツ）</td><td class="c">3</td><td>1色の数牌＋字牌だけ。喰い下がり2翻</td></tr>
+<tr><td class="yk">純全帯么九（ジュンチャン）</td><td class="c">3</td><td>全部の面子と雀頭に1・9が入る（字牌なし）。喰い下がり2翻</td></tr>
+<tr><td class="yk">清一色（チンイツ）</td><td class="c">6</td><td>筒子か索子の1色の数牌だけ。喰い下がり5翻</td></tr>
+</tbody></table></div>
+
+<h3>役満</h3>
+<div class="tw"><table>
+<thead><tr><th>役</th><th>条件</th></tr></thead>
+<tbody>
+<tr><td class="yk">天和（テンホー）</td><td>親の配牌でアガリ</td></tr>
+<tr><td class="yk">地和（チーホー）</td><td>子の最初のツモでアガリ（それまでに鳴きがない）</td></tr>
+<tr><td class="yk">国士無双（コクシムソウ）</td><td>門前。1・9・字牌13種＋どれか1枚（北も要る）</td></tr>
+<tr><td class="yk">四暗刻（スーアンコー）</td><td>門前。暗刻が4つ</td></tr>
+<tr><td class="yk">大三元（ダイサンゲン）</td><td>三元牌3つとも刻子</td></tr>
+<tr><td class="yk">小四喜（ショウスーシー）</td><td>風牌の3つが刻子、1つが雀頭（北も要る）</td></tr>
+<tr><td class="yk">大四喜（ダイスーシー）</td><td>風牌4つとも刻子（北も要る）</td></tr>
+<tr><td class="yk">字一色（ツーイーソー）</td><td>字牌だけ</td></tr>
+<tr><td class="yk">緑一色（リューイーソー）</td><td>2・3・4・6・8索と発だけ。発がなくてもよい</td></tr>
+<tr><td class="yk">清老頭（チンロウトウ）</td><td>1・9の数牌だけ</td></tr>
+<tr><td class="yk">四槓子（スーカンツ）</td><td>カンが4つ</td></tr>
+<tr><td class="yk">九蓮宝灯（チューレンポウトウ）</td><td>門前。筒子か索子で1112345678999＋同じ色の1枚</td></tr>
+</tbody></table></div>
+<ul>
+<li>違う役満が重なれば、ダブル役満・トリプル役満です。</li>
+<li>待ちの形で倍になる役満はありません。四暗刻単騎・国士13面待ち・純正九蓮も役満1つです。</li>
+<li>役満の役がなくても、ドラを含めて13翻以上なら役満です（数え役満）。何翻でも役満1つ分です。</li>
+<li>人和と流し満貫はありません。</li>
+</ul>
+
+<h2 id="s10">10. 符の数え方</h2>
+<p>符は、アガリ点を決める数字の1つです。次の合計を、10符単位に切り上げます。</p>
+<div class="tw"><table>
+<thead><tr><th>もと</th><th>符</th></tr></thead>
+<tbody>
+<tr><td>基本（副底）</td><td>20符</td></tr>
+<tr><td>門前でロン</td><td>+10符</td></tr>
+<tr><td>ツモ</td><td>+2符（平和ツモだけはつけない）</td></tr>
+<tr><td>辺張・嵌張・単騎待ち</td><td>+2符</td></tr>
+<tr><td>役牌の雀頭</td><td>+2符（連風牌の雀頭も2符）</td></tr>
+</tbody></table></div>
+<p>刻子と槓子の符です。</p>
+<div class="tw"><table>
+<thead><tr><th></th><th>2〜8の数牌</th><th>1・9・字牌</th></tr></thead>
+<tbody>
+<tr><td class="yk">明刻（ミンコ）</td><td class="c">2符</td><td class="c">4符</td></tr>
+<tr><td class="yk">暗刻（アンコ）</td><td class="c">4符</td><td class="c">8符</td></tr>
+<tr><td class="yk">明槓（ミンカン）</td><td class="c">8符</td><td class="c">16符</td></tr>
+<tr><td class="yk">暗槓（アンカン）</td><td class="c">16符</td><td class="c">32符</td></tr>
+</tbody></table></div>
+<ul>
+<li>鳴いた手で、符がつかない形のロンは30符にします。</li>
+<li>七対子は、いつも25符です。</li>
+<li>平和ツモは、いつも20符です。</li>
+</ul>
+
+<h2 id="s11">11. 点数早見表</h2>
+<p>点数は、<a href="tensu.html">点数早見表のページ</a>にまとめました。ツモで2人が払う点も、そこに書いてあります。</p>
+<ul>
+<li>満貫は5翻、跳満は6・7翻、倍満は8〜10翻、三倍満は11・12翻です。13翻からは役満です（数え役満）。</li>
+<li>ダブル役満は2倍、トリプル役満は3倍です。</li>
+<li>ツモ損なしは2章、切り上げ満貫と数え役満は1章の早見表、本場の点は4章にあります。</li>
+</ul>
+
+<h3>点数の払い方と申告</h3>
+<ul>
+<li>ロンは放銃した人が1人で全部払います（ダブロンなら2人分）。ツモは2人がそれぞれ払います。</li>
+<li>点数はアガった人が言います。点数は、いちばん高くなる数え方で数えます。</li>
+<li>ツモの時は、2人が払う点を「〇〇オール」と言います。本場があれば足した点も言います。</li>
+<li>点棒のやり取りは、次の局が始まる前に済ませます。</li>
+<li>渡し間違いは、その半荘の中なら直します。半荘が終わった後は直しません。</li>
+</ul>
+<div class="ex">例（1本場の子のツモ）: 「2,000オール は 2,500オール」</div>
+
+<h2 id="s12">12. 順位点とポイント</h2>
+<ul>
+<li>半荘が終わった時の持ち点で順位を決めます。</li>
+<li id="q-calc">持ち点・返し・順位点は、このページの一番上の「点数の設定」で決めます。</li>
+<li>1,000点が1ポイントです。100点は0.1ポイントで、丸めません。</li>
+</ul>
+<div id="q-uma"></div>
+<div id="q-sa"></div>
+<p>点数入力ページに3人の点棒を入れると、自動で計算されます。</p>
+<h3>同点のとき</h3>
+<ul>
+<li>半荘の最後が同点なら、順位点を分けます。</li>
+<li>割り切れない分は、起家に近い人が多く取ります。</li>
+<li>流局で終わった時に場のリーチ棒があれば、トップが取ります。トップが同点なら、同点の人で分けます。</li>
+<li>全部の半荘の合計が同点のときは3章です。</li>
+</ul>
+<h3>ハコ下 <span class="halu">Halu雀</span></h3>
+<ul>
+<li>点棒が0点より下になった分を、ハコ下と呼びます。数えるかどうかは、このページの一番上の「点数の設定」で決めます。</li>
+<li>「あり」なら、マイナスの点棒も、そのまま計算します。</li>
+<li>「なし」なら、マイナスの人は0点として計算します。足りない分は1位から引くので、全員の合計は0のままです。</li>
+<li>着順・罰符・差しウマは、どちらの場合も、本当の点棒で決めます。</li>
+</ul>
+<div class="ex">例: 3位が▲2,600点で「なし」→ 3位は0点として計算し、1位から2.6ポイントを引く</div>
+<h3>ハコ下の罰符 <span class="halu">Halu雀</span></h3>
+<ul>
+<li>ハコ下になった人が、決めたポイントを払う決まりです。ありなし・払うポイント・もらう人は、このページの一番上の「点数の設定」で決めます。</li>
+<li>半荘が終わった時に0点より下の人が、1人ずつ払います。ちょうど0点の人は払いません。</li>
+<li>もらう人は「1位」か「飛ばした人」です。1位が同点なら、分けます。</li>
+<li>飛ばした人は、その人を0点より下にしたアガリの人です。流局などでいないときは、1位がもらいます。</li>
+<li>罰符は、全部の半荘の合計に足します。半荘ごとの着順とポイントは変わりません。</li>
+</ul>
+<div class="ex">例: 罰符が10ptで、3位が▲2,600点 → 罰符は3位が▲10.0、1位が+10.0</div>
+<h3>差しウマ <span class="halu">Halu雀</span></h3>
+<ul>
+<li>2人の間だけで、ポイントをやりとりする決まりです。やる組とポイントは、このページの一番上の「点数の設定」で決めます。</li>
+<li>半荘ごとに、2人の着順を比べます。着順が下の人が、上の人へポイントを渡します。</li>
+<li>2人が同じ点棒なら、やりとりはありません。</li>
+<li>差しウマは、全部の半荘の合計に足します。半荘ごとの着順とポイントは変わりません。</li>
+</ul>
+<div class="ex">例: AさんとBさんが10ptの差しウマ。Aさんが2位、Bさんが3位 → 差しウマはAさん+10.0、Bさん▲10.0</div>
+<h3>チップ <span class="halu">Halu雀</span></h3>
+<ul>
+<li>チップを使うか、はじめの枚数、1枚のポイントは、このページの一番上の「点数の設定」で決めます。</li>
+<li>全員が同じ枚数から始めます。全部の半荘が終わったら、3人の枚数を数えて、点数入力ページで入れます。</li>
+<li>増えた枚数×1枚のポイントを、合計に足します。減った人はマイナスです。</li>
+<li>どのアガリで何枚渡すかは、このページでは決めていません。始める前に3人で決めます。</li>
+</ul>
+<div class="ex">例: 20枚から始めて、1枚1pt。終わりに23枚なら+3.0、17枚なら▲3.0</div>
+
+<h2 id="s13">13. 包（パオ）</h2>
+<p>役満を確定させる牌を鳴かせた人が、責任を負う決まりです。</p>
+<div class="tw"><table>
+<thead><tr><th>役満</th><th>パオになる時</th></tr></thead>
+<tbody>
+<tr><td class="yk">大三元（ダイサンゲン）</td><td>三元牌を2種類鳴いている（暗槓含む）人に、3種類目をポン・大明槓させた</td></tr>
+<tr><td class="yk">大四喜（ダイスーシー）</td><td>風牌を3種類鳴いている（暗槓含む）人に、4種類目をポン・大明槓させた</td></tr>
+<tr><td class="yk">四槓子（スーカンツ）</td><td>カンが3つある人に、4つ目を大明槓させた</td></tr>
+</tbody></table></div>
+<ul>
+<li>その人がツモったら、鳴かせた人が全部払います。</li>
+<li>鳴かせた人とは別の人が放銃したら、鳴かせた人と放銃した人が半分ずつ払います。</li>
+<li>本場の分は、鳴かせた人が払います。</li>
+<li>ダブル役満以上の時は、パオの役満1つ分と本場を鳴かせた人が払い、残りはふつうに払います。</li>
+</ul>
+
+<h2 id="s14">14. 反則と罰則</h2>
+<h3>アガリ放棄</h3>
+<p>その局の終わりまでアガれず、ポン・カン・リーチもできなくなります。牌はツモって捨て続けます。流局した時は、手が聴牌なら聴牌と認めます（多牌・少牌はノーテンです）。</p>
+<div class="tw"><table>
+<thead><tr><th>反則</th><th>どんな時</th></tr></thead>
+<tbody>
+<tr><td>多牌・少牌</td><td>手牌が多い・少ない（カンの分を除いて14枚以上・12枚以下）</td></tr>
+<tr><td>先ヅモ</td><td>上家が捨てる前にツモった</td></tr>
+<tr><td>食い替え</td><td>6章</td></tr>
+<tr><td>空鳴き</td><td>「ポン」「カン」と言って鳴かなかった</td></tr>
+<tr><td>リーチの取り消し</td><td>「リーチ」と言って、捨てる前にやめた</td></tr>
+<tr><td>手を見せないアガリ宣言</td><td>「ツモ」「ロン」と言っただけで手牌を開けない</td></tr>
+<tr><td>フリテンのロン</td><td><span class="halu">Halu雀</span> フリテンなのに「ロン」と言って、手牌を開けた（3章）</td></tr>
+<tr><td>鳴きの言い間違い</td><td>「ポン」「カン」を言い間違えた</td></tr>
+<tr><td>誤った鳴き</td><td>面子にならないのにポン・カンした（鳴きはなかったことにする）</td></tr>
+</tbody></table></div>
+<p class="note">「ツモ」と「ロン」の言い間違いは、注意のうえ言い直してかまいません。</p>
+<p class="note"><span class="halu">Halu雀</span> アガリ放棄なのにポン・カン・リーチをしたら、注意して、なかったことにします（アガリ放棄のまま。3章）。</p>
+
+<h3>チョンボ（<span class="halu">Halu雀</span> ノーテンリーチだけ満貫払い）</h3>
+<ul>
+<li>点棒の罰があるチョンボは、ノーテンリーチだけです。流局したら、満貫分の点棒を払います（3章の表）。ノーテン罰符はありません。</li>
+<li>誰かがアガったら、罰はありません。</li>
+<li>流局した後の親と本場は、3章のとおりです。</li>
+<li>誤アガリ・リーチ後に手の形が変わる暗槓・山や手牌を崩すことは、注意して続けます。山を壊して戻せない時は、その局をやり直します（3章）。</li>
+</ul>
+
+<h3>くり返すと罰則になる行為</h3>
+<p>次の行為は、くり返さないでください。</p>
+<ul>
+<li>声を出さずに鳴いた。動作が先で、声が明らかに遅れた。</li>
+<li>わざとでなくても、牌を2枚以上見せた（山・手牌とも）。</li>
+<li>関係ない場面での強打・長考をくり返した。</li>
+<li>ツモに時間をかける動作（牌を絞る・振りかぶる）をくり返した。</li>
+<li>ツモった牌を手牌に入れる動作（小手返しなど）をくり返した。</li>
+<li>ツモが早く、ポン・カンの時にツモ牌を見てしまうことをくり返した。</li>
+<li>ため息やぼやきなど、相手を惑わす言動をくり返した。</li>
+</ul>
+
+<h2 id="s15">15. 打ち方の決まり</h2>
+<ul>
+<li>ポン・カン・リーチ・ロン・ツモは、必ず声に出してから動きます。</li>
+<li>ツモは、上家が牌を捨て終わってから取ります。山に触ったら、もう鳴けません。</li>
+<li>ツモって捨てるまでは片手で行います。牌を握ったままツモらないでください。</li>
+<li>ツモった牌を、手牌の中に混ぜてはいけません。</li>
+<li>捨て牌は左から右へ、6枚ずつ並べます。7枚目から下の段へ。</li>
+<li>一度河についた牌は、取り戻せません。</li>
+<li>捨て牌にむやみに触らないでください。</li>
+<li>ツモや打牌は、速すぎず遅すぎないペースで行います。</li>
+<li>強打は禁止ではありませんが、くり返すと罰則の対象になります。</li>
+</ul>
+
+<p class="src">一般的な3人麻雀のやり方と、一般的な競技ルールを合わせて、わかりやすく書いたものです。細かい解釈で迷ったときは、3人で話して決めます。<span class="san">3麻</span> の印は3人麻雀だけの決まり、<span class="halu">Halu雀</span> の印は、この会だけの決まりです。</p>
+
+  </main>
+  <nav class="pnav" aria-label="ページ切り替え"><a class="hy" href="../../?g=halujan">トップ</a></nav>
+  <a class="top" href="#" title="上へ">↑</a>
+</div>
+<script src="../../settei.js?v=3"></script>
+<script src="../../heya.js?v=1"></script>
+<script>
+// Halu雀のルール（3人麻雀。4人麻雀は rule4.html）。第5回 三麻Halu杯の rule.html（kai/g/halu/）を写して、大会だけの決まり（予選と決勝・順位決定戦・時間制限・4人卓）を外した（2026-12-24 主催「４人麻雀、３人麻雀」）。
+// 決まりは手書きで、記録ごとに変わる数字（持ち点・返し・順位点・ハコ下・罰符・差しウマ・チップ）だけを「点数の設定」から出す。
+const $ = id => document.getElementById(id);
+// 「↑」は、下へ行ったときだけ出す（一番上では本文に重ねない）
+addEventListener('scroll', () => { const b = document.querySelector('.top'); if (b) b.classList.toggle('on', scrollY > innerHeight / 2); }, { passive: true });
+document.getElementById('content').querySelectorAll('h2').forEach(h => { const a = document.createElement('a'); a.href = '#' + h.id; a.textContent = h.textContent; $('toc').appendChild(a); });
+// 章（h2 から次の h2 の前まで）を、たたむ箱に入れる。開いておくのは1章（早見表）だけ（スマホで36画面あるため）。
+// 目次・URL の #・質問の「ルールのこの場所へ」で移るときは、その章を開いてから
+[...$('content').children].filter(el => el.tagName === 'H2').forEach(h => {
+  const d = document.createElement('details'), s = document.createElement('summary');
+  d.className = 'ch'; d.open = h.id === 's1';
+  h.before(d); s.appendChild(h); d.appendChild(s);
+  while (d.nextElementSibling && d.nextElementSibling.tagName !== 'H2' && !d.nextElementSibling.classList.contains('src')) d.appendChild(d.nextElementSibling);
+});
+function openCh(id) {
+  const el = id ? document.getElementById(id) : null;
+  const d = el && el.closest('details.ch');
+  if (d) d.open = true;
+  return el;
+}
+$('toc').addEventListener('click', e => { const a = e.target.closest('a'); if (a) openCh(decodeURIComponent(a.hash.slice(1))); });
+addEventListener('hashchange', () => { const el = openCh(decodeURIComponent(location.hash.slice(1))); if (el) el.scrollIntoView(); });
+if (location.hash) { const el = openCh(decodeURIComponent(location.hash.slice(1))); if (el) el.scrollIntoView(); }
+const fmt = n => n.toLocaleString('ja-JP');
+const pt = v => (v > 0 ? '+' : v < 0 ? '▲' : '') + Math.abs(v).toFixed(1);
+// 順位点の表（1位はオカ込み）。浮きの人数で変わるときは、人数ごとの行（kai/settei.js の ukiTable）
+function umaTable(c) {
+  const oka = (c.return - c.start) * c.mode / 1000, f = (x, i) => pt(i === 0 ? x + oka : x), tw = document.createElement('div');
+  tw.className = 'tw';
+  tw.innerHTML = Array.isArray(c.uma) ? '<table><thead><tr>' + c.uma.map((_, i) => '<th>' + (i + 1) + '位</th>').join('') + '</tr></thead><tbody><tr>' + c.uma.map((x, i) => '<td>' + f(x, i) + '</td>').join('') + '</tr></tbody></table>'
+    : SETTEI.ukiTable(c, c.uma, f, oka > 0);
+  return tw;
+}
+// 会の設定（taikai.json）と、URL の記録（k。kai/heya.js）。持ち点・返し・順位点・ハコ下・罰符・差しウマ・チップは「点数の設定」（受け口。kai/settei.js）から読む。
+// 読めない間と読めなかったときは、「点数の設定」で決めるという文のまま（違う数字を出さない）。記録のない URL では、欄を出さずに、はじめの数字で説明だけを出す
+const KIND = 3;
+fetch('taikai.json?t=' + Date.now(), { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(c0 => {
+  if (!c0) return setteiNg();
+  const c = HEYA.doc(c0, KIND);
+  if (!c) return;   // 人数の違う記録（合うページへ移っている）
+  if (HEYA.K) { SETTEI.box($('settei'), c, d => { if (d && !HEYA.leave(c, d)) nums(c, d); }); return; }
+  $('settei').hidden = true; nums(c);
+  $('q-start').textContent += '（始めるときに変えられます）';
+  ['q-hako', 'q-bap', 'q-sashi', 'q-chip'].forEach(id => { $(id).textContent = '記録を始めるときに決めます'; });
+}).catch(setteiNg);
+function setteiNg() { if ($('settei-w')) $('settei-w').textContent = '点数の設定を読めませんでした（通信）。少し待ってから、開き直してください。'; }
+// 回ごとの数字を、早見表と11章に出す。d＝受け口の中身（設定を変えるたびに呼ぶ）
+function nums(c0, d) {
+  const v = d ? SETTEI.now(c0, d) : c0, c = Object.assign({}, c0, { start: v.start, return: v.return, uma: v.uma }), oka = (c.return - c.start) * c.mode / 1000;
+  $('q-start').textContent = fmt(c.start) + '点持ち・' + fmt(c.return) + '点返し';
+  $('q-calc').textContent = 'ポイント＝（持ち点−' + fmt(c.return) + '）÷1,000＋順位点 です。' + (oka ? '1位の順位点には、オカ（' + pt(oka) + '）を足してあります。' : '');
+  const box = $('q-uma');
+  box.textContent = ''; $('q-sa').textContent = '';
+  if (!Array.isArray(c.uma)) { const p = document.createElement('p'); p.textContent = '順位点は、浮きの人数で変わります。浮きは、点棒が返し（' + fmt(c.return) + '点）以上の人です。返しちょうども浮きに数えます。'; box.appendChild(p); }
+  box.appendChild(umaTable(c));
+  if (Array.isArray(c.uma)) saBox(c);
+  if (!d) return;
+  const sl = SETTEI.sashiList(c0, d.roster, v), k = SETTEI.chip(c0, d.roster);
+  yesNo($('q-hako'), v.hako, v.hako ? '0点より下も、そのまま計算する' : 'マイナスの人は0点として計算する。足りない分は1位から引く');
+  yesNo($('q-bap'), v.bap, v.bap ? v.bap + 'pt。半荘の終わりに0点より下の人が、' + SETTEI.morau(v) + 'へ払う' : 'ハコ下になっても、払うポイントはない');
+  yesNo($('q-sashi'), sl.length, sl.length ? sl.join('、') + '。半荘ごとに、着順が下の人が上の人へ渡す' : '2人の間だけのポイントのやりとり');
+  yesNo($('q-chip'), k.on, k.on ? '1人' + k.start + '枚から。1枚 ' + SETTEI.rateText(k) + '。最後に枚数を数える' : 'チップのやりとりはしない');
+}
+function yesNo(td, on, t) { const s = document.createElement('span'); s.className = on ? 'yes' : 'no'; s.textContent = on ? 'あり' : 'なし'; td.replaceChildren(s, '　' + t); }
+// 順位点が固定の会だけ: 持ち点のままで終わったときのポイントと、順位で付く差（点棒の差のほか）。
+// 例の差は「1位と最下位の差＋25.0」（第5回の 45,000点持ち・50,000点返し・+15/0/−15 なら、2026-11-10 の最終提案の例と同じ 70.0）
+function saBox(c) {
+  const n = c.mode, oka = (c.return - c.start) * n / 1000, down = (c.return - c.start) / 1000;
+  const b = c.uma.map((x, i) => x + (i === 0 ? oka : 0));   // 順位点（1位はオカ込み）
+  const box = $('q-sa'), add = (cls, t) => { const el = document.createElement(cls === 'ex' ? 'div' : 'p'); if (cls) el.className = cls; el.textContent = t; box.appendChild(el); };
+  add('', '持ち点のまま（' + fmt(c.start) + '点）で終われば、' + b.map((x, i) => (i + 1) + '位' + pt(x - down)).join('・') + 'です。');
+  const d = Array.from({ length: n - 1 }, (_, i) => (i + 1) + '位と' + (i + 2) + '位が' + (b[i] - b[i + 1]).toFixed(1));
+  if (n > 2) d.push('1位と' + n + '位が' + (b[0] - b[n - 1]).toFixed(1));
+  add('', '点棒の差のほかに、順位で付く差は、' + d.join('、') + 'です。');
+  const top = b[0] - b[n - 1], g = top + 25;
+  add('ex', '例: 相手との差が' + g.toFixed(1) + 'のとき、自分がトップで相手がラスなら、点棒で' + fmt(Math.round((g - top) * 1000)) + '点差をつければ並びます。自分がトップで相手が2着なら、' + fmt(Math.round((g - (b[0] - b[1])) * 1000)) + '点差で並びます。');
+}
+
+// ルールの質問。答えを別に持たず、このページの決まりの文から、聞かれた言葉が多く入る所を出す（決まりを直せば、答えも変わる）
+// 「ノーテン罰符」の符は、点数の符と取り違えないように別の字にしておく（探すときだけ）
+const nf = s => s.normalize('NFKC').replace(/喰/g, '食').replace(/万/g, '萬').replace(/發/g, '発').replace(/罰符/g, '罰ふ').replace(/(\d),(?=\d{3})/g, '$1').replace(/\s+/g, '');
+const hira = s => s.replace(/[ァ-ヶ]/g, c => String.fromCharCode(c.charCodeAt(0) - 0x60));
+const kata = s => s.replace(/[ぁ-ゖ]/g, c => String.fromCharCode(c.charCodeAt(0) + 0x60));
+// 同じことの言い方。[ページの言葉, 質問の言い方]。どちらも正規表現で、質問の言い方はひらがなで書かれても合う
+const QW = [
+  ['北(?!家)|抜きドラ', '北(?!家)|ペー|抜きドラ|ヌキドラ'],
+  ['北家|東家|南家|西家', '北家|東家|南家|西家|ペーチャ|トンチャ|ナンチャ|シャーチャ'],
+  ['ツモ損|折半|北家の分', 'ツモ損|ツモゾン|折半|北家の分|北家の点|ツモの払い'],
+  ['チー(?!トイ|ホ)', 'チー(?!トイ|ホ)|吃'],
+  ['ポン', 'ポン|碰'],
+  ['カン|槓', 'カン(?!チャン)|槓'],
+  ['暗槓', '暗槓|アンカン'],
+  ['加槓', '加槓|カカン'],
+  ['明槓', '明槓|ミンカン'],
+  ['赤', '赤|アカ'],
+  ['食いタン|鳴いても断么九', '食いタン|クイタン|鳴きタン|ナキタン'],
+  ['断么九|タンヤオ', '断么九|断幺九|タンヤオ'],
+  ['後付け', '後付け|後づけ|アトヅケ|片アガリ|カタアガリ'],
+  ['一発', '一発|イッパツ'],
+  ['裏ドラ|槓裏', '裏|ウラ'],
+  ['槓ドラ', '槓ドラ|カンドラ'],
+  ['ドラ表示牌', 'ドラ表示|表示牌'],
+  ['ドラ', 'ドラ'],
+  ['途中流局|途中で流局|九種九牌|四開槓', '途中流局|途中で流局|九種|キュウシュ|四開槓|スーカイカン|四槓散了|四家立直|四風連打|三家和'],
+  ['流局', '流局|リュウキョク'],
+  ['流し満貫', '流し満貫|ナガシ|流し'],
+  ['人和', '人和|レンホー|レンホウ'],
+  ['ダブロン|2人がロン|2人ともアガ', 'ダブロン|ダブルロン|ダブル・ロン|頭ハネ|アタマハネ|2人ロン|二人ロン|2人がロン|二人がロン|同時にロン|トリロン'],
+  ['トビ|マイナス|ハコ下', 'トビ|トブ|トンダ|飛び|飛ん|飛ぶ|飛ば|箱下|ハコ|マイナス|ドボン|点棒がな'],
+  ['数え役満|13翻以上', '数え|カゾエ|13翻|十三翻'],
+  ['ダブル役満|トリプル役満|役満1つ', 'ダブル(?!立直|リーチ|ロン|・ロン)|W役満|トリプル(?!ロン)|四暗刻単騎|単騎|13面|十三面|純正|2倍|二倍'],
+  ['切り上げ満貫|30符4翻|60符3翻', '切り上げ|キリアゲ|30符4翻|60符3翻|7700|11600'],
+  ['満貫', '満貫|マンガン'],
+  ['役満', '役満|ヤクマン'],
+  ['食い替え', '食い替え|食いかえ|食い変え|食い換え|クイカエ|現物|スジ'],
+  ['連荘|親が流れ|親が移|親は移', '連荘|レンチャン|親が流れ|親流れ|親は流れ|親が移|親は移|親が続|親番|親が変わ|親は変わ|親が残|親は(?:$|\\?|どう|流|続|変|移)|親が(?:ノーテン|聴牌|テンパイ)'],
+  ['西入|延長|南3局で終わり', '西入|シャーニュウ|延長|サドンデス|北入|西場'],
+  ['終わ|終了', '終わ|終了|オワリ|オワル'],
+  ['ハコ下の罰符', '(?:^|[^ン])罰符'],
+  ['ノーテン罰符|罰符', '罰符|テンパイ料|聴牌料|ノーテン料'],
+  ['聴牌|テンパイ|ノーテン', '聴牌|テンパイ|ノーテン|形式|形テン|ケイテン|空テン|カラテン'],
+  ['本場|積み', '本場|積み棒|積棒|ツミボウ|場ゾロ|百点棒|500点'],
+  ['チョンボ|満貫払い|錯和', 'チョンボ|錯和|誤ロン|誤ツモ|誤アガリ|ノーテンリーチ'],
+  ['誤アガリ|アガれない手', '誤ロン|誤ツモ|誤アガリ|錯和|間違えてロン|間違えてツモ'],
+  ['やり直し|山を壊|山や手牌を崩', 'やり直|やりなお|配り直|ノーゲーム|山を壊|山が崩|山崩|山を崩|牌を崩'],
+  ['反則|罰則|アガリ放棄', '反則|罰則|ペナルティ|アガリ放棄|罰'],
+  ['場決め|席を決め|起家|サイコロ', '場決め|席決め|席順|座る|座席|席は|起家|チーチャ|出親|親決め|最初の親|サイコロ|白を引|牌を引'],
+  ['時間制限|40分|規定時間', '時間|何分|40分|タイム'],
+  ['同点|平均順位|3着率', '同点|同じ点|並んだ|年齢|年上|平均|着率|ラス率'],
+  ['持ち点|点持ち', '持ち点|点持ち|原点|スタート|最初の点'],
+  ['差しウマ', '差しウマ|差し馬|差馬|サシウマ'],
+  ['チップ', 'チップ|祝儀|シュウギ'],
+  ['順位点|オカ|返し', '順位点|(?:^|[^しさ差])ウマ|オカ|返し|浮き|ウキ'],
+  ['ポイント', 'ポイント|pt'],
+  ['リーチ|立直', 'リーチ|立直|宣言牌'],
+  ['リーチ棒|供託', 'リーチ棒|リー棒|供託|キョウタク|千点棒'],
+  ['フリテン', 'フリテン|振聴|見逃'],
+  ['海底|河底', '海底|ハイテイ|河底|ホウテイ|最後の牌|最後のツモ'],
+  ['嶺上', '嶺上|リンシャン'],
+  ['搶槓', '搶槓|槍槓|チャンカン'],
+  ['包|パオ|責任', '包|パオ|責任'],
+  ['多牌|少牌', '多牌|少牌|ターハイ|ショウハイ|牌が多|牌が少'],
+  ['先ヅモ', '先ヅモ|先ツモ|サキヅモ'],
+  ['空鳴き|言い間違', '空鳴き|言い間違|言いまちが'],
+  ['声', '声|発声'],
+  ['アガリやめ|テンパイやめ|南3局', 'アガリやめ|アガリ止め|アガリヤメ|テンパイやめ|テンパイ止め|聴牌やめ|オーラス|ラス親|南3局|南三局'],
+  ['役が1つ|一翻縛り|役がなくて', '役なし|役無し|役がな|役が無|縛り|シバリ'],
+  ['平和', '平和|ピンフ'],
+  ['七対子', '七対|チートイ'],
+  ['三色', '三色|サンショク'],
+  ['国士', '国士|コクシ'],
+  ['一気通貫', '一気通貫|イッツー|一通'],
+  ['清一色|混一色', '清一色|チンイツ|混一色|ホンイツ|染め'],
+  ['天和|地和', '天和|テンホー|地和|チーホー'],
+  ['符', '符'],
+  ['萬|108枚', '萬|マンズ|108|牌の数|何枚|枚数'],
+  ['点数入力|報告|点棒を入れ', '報告|点数入力|入力|記録'],
+  ['進み|進む|進め', '進め|進む|進み|勝ち上が|上がれ|残れ'],
+  ['数え方|計算', '計算|数え方|数える'],
+  ['洗牌', '洗牌|シーパイ|混ぜ'],
+  ['くり返', 'マナー|強打|長考|小手返し|ため息|ぼやき'],
+  ['捨て牌', '捨て牌|河(?!底)|6枚'],
+  ['並べ|並び|置き|置く|向け', '並べ|並び|置き方|置く|置き場|向き|向け'],
+  ['申告|言い|言っ|言う', '言い方|言う|申告|コール'],
+  ['間違', '間違|マチガ'],
+  ['渡|やり取り', '渡す|渡し|やり取り|ヤリトリ'],
+  ['払', '払'],
+  ['前に|までに|済ませ|すぐ', 'いつ(?!も)|タイミング|時期'],
+  ['[0-9]+回', '何回|回数'],
+  ['帰', '帰|早退'],
+  ['抜け', '抜け|ヌケ'],
+  ['点数早見表|[0-9]{3,}点', '点数(?:は|を?教|が知|の表)|何点|いくら|早見表'],
+  ['[0-9]+翻', '何翻|翻数|何ハン'],
+  ['[0-9]+符', '何符'],
+  ['鳴|門前', '鳴|ナキ|フーロ|副露|門前|メンゼン']
+].map(([k, v]) => ({ k: new RegExp(nf(k)), v: new RegExp(hira(nf(v)), 'i') }));
+const QSTOP = new Set(['何', '時', '事', '方', '場合', '大会', '本大会', '今回', '普通', '一般', '可能', '本当', '大丈夫', '確認', '質問', '誰', '今', '意味', '教', '良', '杯']);
+// ひらがなの言葉の終わりに付く「は」「って」「ですか」など
+const QEND = /(?:って|とは|では|には|ですか|ますか|でしょうか|ある|あり|ない|なし|する|した|して|できる|でき|は|が|を|に|で|の|も|と|や|か|へ)+$/;
+// 決まりの1つずつ（表の行・箇条書き・段落・例）。見出しは章と小見出し、item は表の1列目。表の行の文には、列の見出しも入れる（早見表の「項目・本大会」は除く）
+function qUnits() {
+  const out = []; let h2 = null, h3 = '';
+  $('content').querySelectorAll('h2, h3, tbody tr, li, p, .ex').forEach(el => {
+    if (el.tagName === 'H2') { h2 = el; h3 = ''; return; }
+    if (el.tagName === 'H3') { h3 = el.textContent; return; }
+    if (!h2 || el.classList.contains('src')) return;
+    const tr = el.tagName === 'TR', th = tr && h2.id !== 's1' && el.closest('table').tHead;
+    const text = tr ? (th ? nf(th.textContent) + '|' : '') + [...el.cells].map(c => nf(c.textContent)).join('|') : nf(el.textContent);
+    if (text) out.push({ el, tr, sec: h2.textContent + (h3 ? ' ＞ ' + h3 : ''), hayami: tr && h2.id === 's1', item: tr ? nf(el.cells[0].textContent) : '', head: nf(h2.textContent.replace(/^\d+\.\s*/, '') + '|' + h3), text });
+  });
+  return out;
+}
+// 聞かれた言葉（言い方のまとまりと、漢字・カタカナ・数字・送りがなつきの言葉）が多く入る順に並べる。見出しや表の1列目に入っていれば重くする
+// 質問の中で重なる言葉（「言い間違え」の「言い間違」「間違」など）は1つの事柄とし、見出しと表の1列目の重みは事柄ごとに1回だけ足す
+// n は合った言葉の数（軽い言葉を除く）。早見表の行は、項目の名前に言葉が合えば（about）少し重く、合わなければ少し軽くする
+function qFind(q) {
+  const q1 = nf(q), qh = hira(q1), units = qUnits(), all = units.map(u => u.text).join('\n'), terms = [], used = [];
+  QW.forEach(g => { const m = qh.match(g.v); if (m) { terms.push({ re: g.k, w: 3, a: m.index, b: m.index + m[0].length }); used.push(g.v); } });
+  // まとまりの言い方とまるごと同じ言葉は、その字のままの行を少し重くするだけ
+  const add = (s, w, a) => {
+    const same = used.some(v => { const m = hira(s).match(v); return m && m[0].length === s.length; });
+    if (!QSTOP.has(s) && !terms.some(t => t.s === s)) terms.push({ s, w: same ? Math.min(1, w) : w, a, b: a + s.length });
+  };
+  // まとまりの言い方を中に含む、もっと長い言葉（「形式聴牌」「三色同刻」「スーカンツ」）は、まとまりと同じだけ重くする
+  const sup = (a, b) => terms.some(t => t.re && a <= t.a && t.b <= b && b - a > t.b - t.a);
+  for (const m of q1.matchAll(/[\p{sc=Han}々]+|[\p{sc=Katakana}ー]{2,}|\d+/gu)) {
+    const t = m[0];
+    if (all.includes(t) || t.length < 3 || !/^\p{sc=Han}+$/u.test(t)) add(t, sup(m.index, m.index + t.length) ? 3 : t.length > 1 ? 1.5 : 0.5, m.index);
+    else for (let i = 0; i + 2 <= t.length; i++) if (all.includes(t.slice(i, i + 2))) add(t.slice(i, i + 2), 1.5, m.index + i);
+  }
+  // 漢字に続く送りがな（1〜2字）。ページにある形だけ足す（「見せた」「帰った」。「を」「は」などで始まるものは除く）
+  for (const m of q1.matchAll(/(\p{sc=Han}+)(\p{sc=Hiragana}{1,2})/gu)) {
+    if (/^[をはがにでのともやへかねよ]/.test(m[2])) continue;
+    const k = [m[1] + m[2], m[1] + m[2][0]].find(k => all.includes(k));
+    if (k) add(k, 1.5, m.index);
+  }
+  for (const m of q1.matchAll(/[\p{sc=Hiragana}ー]{3,}/gu)) { const k = kata(m[0].replace(QEND, '')); if (k.length > 1 && all.includes(k)) add(k, sup(m.index, m.index + k.length) ? 3 : 1.5, m.index); }
+  // 質問の中で重なる言葉を、1つの事柄にまとめる
+  const cs = [];
+  terms.sort((x, y) => x.a - y.a).forEach(t => { const c = cs[cs.length - 1]; if (c && t.a < c.b) { c.ts.push(t); c.b = Math.max(c.b, t.b); } else cs.push({ b: t.b, ts: [t] }); });
+  const has = (t, s) => t.re ? t.re.test(s) : s.includes(t.s);
+  return units.map(u => {
+    let s = 0, n = 0;
+    cs.forEach(c => {
+      let top = 0;
+      c.ts.forEach(t => {
+        const a = has(t, u.text), b = has(t, u.head), i = a && u.item && has(t, u.item);
+        if (!a && !b) return;
+        s += a ? t.w : t.w * 0.6;
+        if (a) top = Math.max(top, (b ? Math.min(3, t.w) : 0) + (i ? Math.min(u.hayami ? 3 : 1.5, t.w) : 0));
+        if (t.w >= 1.5) n++;
+      });
+      s += top;
+    });
+    const about = u.hayami && terms.some(t => t.w >= 1.5 && has(t, u.item));
+    return { u, n, about, s: n ? s + 1.5 * (n - 1) + (about ? 1 : u.hayami ? -0.5 : 0) : 0 };
+  }).filter(x => x.s > 0).sort((a, b) => b.s - a.s);
+}
+const qNote = t => { const d = document.createElement('div'); d.className = 'note'; d.textContent = t; return d; };
+// 見つかった決まりを、章の名前と「この場所へ」のボタンを付けて出す（ページの文を写すので、印や色もそのまま）
+function qHit(u) {
+  const d = document.createElement('div'), sec = document.createElement('div'), body = document.createElement('div'), go = document.createElement('button');
+  d.className = 'qhit'; sec.className = 'qsec'; sec.textContent = u.sec;
+  const c = u.el.cloneNode(true);
+  c.removeAttribute('id'); c.querySelectorAll('[id]').forEach(n => n.removeAttribute('id'));
+  if (u.hayami) { const b = document.createElement('b'); b.textContent = u.el.cells[0].textContent; body.append(b, '　', ...c.cells[1].childNodes); }
+  else if (u.tr) {
+    const t = document.createElement('table'), tb = document.createElement('tbody'), th = u.el.closest('table').tHead;
+    if (th) t.appendChild(th.cloneNode(true));
+    tb.appendChild(c); t.appendChild(tb); body.className = 'tw'; body.appendChild(t);
+  } else if (u.el.classList.contains('ex')) body.appendChild(c);
+  else body.append(...c.childNodes);
+  go.type = 'button'; go.className = 'qgo'; go.textContent = 'ルールのこの場所へ';
+  go.addEventListener('click', () => { const ch = u.el.closest('details.ch'); if (ch) ch.open = true; u.el.scrollIntoView({ behavior: 'smooth', block: 'center' }); u.el.classList.add('qmark'); setTimeout(() => u.el.classList.remove('qmark'), 4000); });
+  d.append(sec, body, go);
+  return d;
+}
+// 点の高い順に4つまで（同じ小見出しからは2つまで）。項目の名前に言葉が合い、いちばんの行と同じだけ言葉が合って点も近い早見表の行は、先に出す
+function qShow() {
+  const q = $('qa').value.trim(), box = $('qres');
+  box.replaceChildren(); box.hidden = !q;
+  if (!q) return;
+  const r = qFind(q), best = r.length ? r[0].s : 0, picks = [], per = {};
+  const top = r.find(x => x.about && x.n >= r[0].n && x.s >= Math.max(3, best * 0.7));
+  if (top) { picks.push(top); per[top.u.sec] = 1; }
+  for (const x of r) {
+    if (picks.length >= 4 || x.s < Math.max(1.5, best * 0.4)) break;
+    if (x !== top && (per[x.u.sec] = (per[x.u.sec] || 0) + 1) <= 2) picks.push(x);
+  }
+  if (!picks.length) box.appendChild(qNote('このページの中に、答えになる所が見つかりませんでした。言葉を変えて聞いてください。'));
+  picks.forEach(x => box.appendChild(qHit(x.u)));
+  if (/点数|何点|いくら|符|翻|満貫|跳|はね満|はねまん|倍満|ばいまん|役満|まんがん/.test(hira(nf(q)))) { const d = qNote('点数は、'), a = document.createElement('a'); a.href = 'tensu.html' + location.search; a.textContent = '点数早見表のページ'; d.append(a, picks.length ? 'にもあります。' : 'にあります。'); box.appendChild(d); }
+}
+$('qf').addEventListener('submit', e => { e.preventDefault(); qShow(); if (matchMedia('(pointer: coarse)').matches) $('qa').blur(); });
+$('qa').addEventListener('input', () => { if (!$('qa').value) $('qres').hidden = true; });
+$('qex').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { $('qa').value = b.textContent; qShow(); } });
+</script>
+</body>
+</html>

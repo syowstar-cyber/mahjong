@@ -91,7 +91,8 @@ def make(gdir):
 
 
 def main():
-    names = sys.argv[1:] or sorted(p.name for p in (KAI / "g").iterdir() if (p / "taikai.json").exists())
+    # 名前を変えた会（moved＝新しい会へ移るだけのフォルダ）には、材料を作らない
+    names = sys.argv[1:] or sorted(p.name for p in (KAI / "g").iterdir() if (p / "taikai.json").exists() and "moved" not in json.loads((p / "taikai.json").read_text(encoding="utf-8")))
     for n in names:
         if not re.fullmatch(r"[a-z0-9-]{1,20}", n) or not (KAI / "g" / n / "taikai.json").exists():
             raise SystemExit(f"会 {n} の taikai.json がない")

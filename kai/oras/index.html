@@ -112,6 +112,8 @@ body.src-tbl .seg,body.src-tbl .handonly{display:none}
 .numl .autol{font-size:.875rem;color:var(--muted)}
 details.others{margin-top:10px}
 details.others>summary{cursor:pointer;font-weight:700;padding:10px 0;min-height:44px}
+/* ハル杯のほかの会は、設定を読むまで、見出しと切り替えボタンを出さない（トップページと同じ） */
+html.mada h1,html.mada .pnav{visibility:hidden}
 .top{position:fixed;right:12px;bottom:12px;background:var(--accent);color:var(--accent-fg);border-radius:50%;width:48px;height:48px;font-size:1.3rem;font-weight:bold;display:none;align-items:center;justify-content:center;text-decoration:none;box-shadow:0 2px 8px rgba(0,0,0,.3)}.top.on{display:flex}
 </style>
 <script>
@@ -119,7 +121,9 @@ details.others>summary{cursor:pointer;font-weight:700;padding:10px 0;min-height:
 // 初めての端末は、設定を読んだときに applyTheme が当てる。トップ・点数入力・個人成績・オーラスで同じ
 (function () {
   try {
-    var g = new URLSearchParams(location.search).get('g') || 'halu', t = JSON.parse(localStorage.getItem('halukai:shell:' + g)).theme || '';
+    var g = new URLSearchParams(location.search).get('g') || 'halu', t;
+    if (g !== 'halu') document.documentElement.className = 'mada';
+    t = JSON.parse(localStorage.getItem('halukai:shell:' + g)).theme || '';
     if (!/^[a-z0-9-]{1,20}$/.test(t)) return;
     document.documentElement.setAttribute('data-theme', t);
     document.write('<link rel="stylesheet" id="theme" href="../theme/' + t + '.css">');
@@ -925,6 +929,7 @@ async function loadData(again) {
     if (!(j && j.ok && j.data && j.data.kai === c.kai)) throw new Error('data');
     KUMI0 = k; KATA = kt;
     const d = j.data;
+    if (c.heya && HEYA.leave(c, d)) return;   // Halu雀: 始まっていない・やめた記録は、記録のページへ移る
     DATA = d.rounds ? d : { rounds: {}, roster: {} };
     ROSTER = DATA.roster || {};
     AGERANK = (DATA.agerank && typeof DATA.agerank === 'object') ? DATA.agerank : {};
@@ -957,13 +962,27 @@ async function loadData(again) {
   render();
   if (SRC === 'tbl' && !pick.keep) save();
 }
+// 会によって要る部品（点数の設定 settei.js・Halu雀 heya.js）。4ページとも同じ
+const PARTS = {};
+const needPart = (src, name) => PARTS[name] || (PARTS[name] = new Promise(ok => {
+  const s = document.createElement('script'); s.src = src; s.onload = () => ok(!!window[name]); s.onerror = () => { s.remove(); delete PARTS[name]; ok(false); }; document.head.appendChild(s);
+}));
+const needHeya = async () => (await Promise.all([needPart('../settei.js?v=3', 'SETTEI'), needPart('../heya.js?v=1', 'HEYA')])).every(Boolean);
+const bare = () => document.documentElement.classList.remove('mada');
 async function load() {
   if (!G_OK) { setup('会の名前（URL の ?g=）の形が違います。'); return; }
   let c;
   try { c = await getJson('../' + CONF + 'taikai.json'); }
-  catch (e) { setup('この会（' + G + '）の大会設定（taikai.json）を読めませんでした。少し待ってから開き直してください。'); return; }
+  catch (e) { bare(); setup('この会（' + G + '）の大会設定（taikai.json）を読めませんでした。少し待ってから開き直してください。'); return; }
+  if (c && c.moved) { location.replace('../?g=' + encodeURIComponent(c.moved)); return; }   // 名前を変えた会（moved＝新しい会）のトップへ移る
+  if (c && c.heya) {   // Halu雀: URL の記録（k）の回に合わせる。k がなければトップへ移る（null）
+    if (!await needHeya()) { bare(); setup('画面の部品を読めませんでした（通信）。少し待ってから、開き直してください。'); return; }
+    c = HEYA.conf(c);
+    if (!c) return;
+  }
+  bare();
   if (!c || !KAI_RE.test(String(c.kai || '')) || (c.mode !== 3 && c.mode !== 4) || !Number.isInteger(c.start) || !Number.isInteger(c.return) || !c.uma || typeof c.uma !== 'object') { setup('大会設定（taikai.json）の書き方が違います。'); return; }
-  if (c.settei === true && !window.SETTEI && !await new Promise(ok => { const s = document.createElement('script'); s.src = '../settei.js?v=2'; s.onload = () => ok(!!window.SETTEI); s.onerror = () => ok(false); document.head.appendChild(s); })) { setup('点数の計算の部品（settei.js）を読めませんでした。少し待ってから、開き直してください。'); return; }
+  if (c.settei === true && !await needPart('../settei.js?v=3', 'SETTEI')) { setup('点数の計算の部品（settei.js）を読めませんでした。少し待ってから、開き直してください。'); return; }
   CFG = c; MODE = c.mode; OKA = (c.return - c.start) * c.mode / 100; START = c.settei === true ? null : c.start;
   API = String(c.api || '').trim();
   PRELIM = Array.from({ length: Number(c.prelim) || 0 }, (_, i) => String(i + 1));

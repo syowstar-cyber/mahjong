@@ -1,9 +1,9 @@
 {
-  "id": "/mahjong/kai/?g=hayakawa",
-  "name": "早川麻雀研究会（点数）",
-  "short_name": "早川研",
+  "id": "/mahjong/kai/?g=halujan",
+  "name": "Halu雀（点数）",
+  "short_name": "Halu雀",
   "lang": "ja",
-  "start_url": "../../?g=hayakawa",
+  "start_url": "../../?g=halujan",
   "scope": "../../",
   "display": "standalone",
   "background_color": "#eef1f4",
