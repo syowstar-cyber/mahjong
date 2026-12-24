@@ -5,7 +5,7 @@
 //
 // 記録1つ＝受け口の回1つ。記録の名前 k＝「日付-人数・始めた時刻・2字」（例 20261226-41305bk＝2026-12-26 の4人麻雀・13:05）。URL は ?g=halujan&k=<k>、回の名前は <heya>-<k>（24字ちょうど）。
 //   名簿 P1〜P4＝メンバー、P10〜P97＝点数の設定（settei.js）。P93 が入っていれば、始まっている。受け口の locked に1〜20半荘目が全部入っていれば、完了している。
-// 一覧＝<heya>-<年> の回の名簿 P1〜P99 に、k を1つずつ置く（99でいっぱいなら <heya>-<年>-2）。一覧から消した記録は、後ろに「 x」を付ける（点数は残るので、元に戻せる）。
+// 一覧＝<heya>-<年> の回の名簿 P1〜P99 に、k を1つずつ置く（99でいっぱいなら <heya>-<年>-2）。一覧から消した記録は、後ろに「 x」を付ける（点数は残るので、元に戻せる）。「この欄を空にする」は、その行だけを外す。
 window.HEYA = (() => {
   const BASE = new URL('.', document.currentScript.src).href, Q = new URLSearchParams(location.search), PATH = location.href.split(/[?#]/)[0].slice(BASE.length);
   const G = (/^g\/([a-z0-9-]{1,20})\//.exec(PATH) || [])[1] || Q.get('g') || '';
@@ -101,6 +101,18 @@ window.HEYA = (() => {
     // 空いている番号から、くじ引きで選ぶ（同じときに2台が作っても、ぶつかりにくい）
     const p = pg[pg.length - 1], free = seq(99).map(i => 'P' + (i + 1)).filter(q => !p.R[q]);
     return good(await SETTEI.post(p.c, { action: 'roster', names: { [free[Math.floor(Math.random() * free.length)]]: val } }));
+  }
+  // 「一覧から消した記録」を空にする（一覧の行を外すだけで、記録の名前と点数は受け口に残る）。ks＝その欄に出ている記録。
+  // 押したときに読み直し、いまも消した印がある記録の行だけを外す。残す記録と、ほかの端末で元に戻した記録の行には触れない
+  async function ixClear(ks) {
+    const pg = await Promise.all([...new Set(ks.map(k => k.slice(0, 4)))].map(ixRead));
+    if (pg.includes(null)) return false;
+    const all = pg.flat(), gone = ks.filter(k => all.some(p => Object.values(p.R).includes(k + ' x')));
+    for (const p of all) {
+      const at = Object.keys(p.R).filter(q => gone.includes(p.R[q].split(' ')[0]));
+      if (at.length && !good(await SETTEI.post(p.c, { action: 'roster', names: Object.fromEntries(at.map(q => [q, ''])) }))) return false;
+    }
+    return true;
   }
 
   // この端末で作った記録を、一覧に置く。作るときは待たせず、次の画面が出てから置く。置けなければ、この端末で次に開いたときにやり直す
@@ -261,7 +273,7 @@ window.HEYA = (() => {
   }
 
   // ---- Halu雀のトップ（今日のメンバー・続いている記録・これまでの記録） ----
-  let LIST = null, GONE = [], MAX = SHOW, NK = '', LD = false;   // LIST＝記録の名前（新しい順）、NK＝作っている記録、DS＝読んだ中身（null＝読めない）
+  let LIST = null, GONE = [], MAX = SHOW, NK = '', LD = false, WR = 0;   // LIST＝記録の名前（新しい順）、GONE＝一覧から消した記録、NK＝作っている記録、DS＝読んだ中身（null＝読めない）、WR＝この画面で一覧を書き換えた回数
   const DS = {};
   function home() {
     if (!BOX) {
@@ -341,19 +353,24 @@ window.HEYA = (() => {
   async function list() {
     if (LD) return;
     LD = true;
-    if (!LIST) $('hy-list').innerHTML = '<p class="hy-note">読み込んでいます…</p>';
-    await reg();
-    const ys = seq(Number(today().slice(0, 4)) - Y0 + 1).map(i => String(Y0 + i)), pg = await Promise.all(ys.map(ixRead));
-    if (pg.includes(null)) {
-      LD = false;
-      if (LIST) return;
-      $('hy-list').innerHTML = '<p class="hy-note">これまでの記録を読めませんでした（通信）。</p><button type="button" class="hy-b">もう一度読む</button>';
-      $('hy-list').querySelector('button').addEventListener('click', list);
-      return;
+    // 読んでいる間に、この画面で一覧を書き換えたら（元に戻す・空にする）、読み直す
+    for (let w = -1; w !== WR;) {
+      w = WR;
+      if (!LIST) $('hy-list').innerHTML = '<p class="hy-note">読み込んでいます…</p>';
+      await reg();
+      const ys = seq(Number(today().slice(0, 4)) - Y0 + 1).map(i => String(Y0 + i)), pg = await Promise.all(ys.map(ixRead));
+      if (w !== WR) continue;
+      if (pg.includes(null)) {
+        LD = false;
+        if (LIST) return;
+        $('hy-list').innerHTML = '<p class="hy-note">これまでの記録を読めませんでした（通信）。</p><button type="button" class="hy-b">もう一度読む</button>';
+        $('hy-list').querySelector('button').addEventListener('click', list);
+        return;
+      }
+      const all = [...new Set(pg.flat().flatMap(p => Object.values(p.R)))].filter(x => K_RE.test(x.split(' ')[0])).sort().reverse();
+      GONE = all.filter(x => x.includes(' ')).map(x => x.split(' ')[0]); LIST = all.filter(x => !x.includes(' ') && !GONE.includes(x));
+      await fill();
     }
-    const all = [...new Set(pg.flat().flatMap(p => Object.values(p.R)))].filter(x => K_RE.test(x.split(' ')[0])).sort().reverse();
-    GONE = all.filter(x => x.includes(' ')).map(x => x.split(' ')[0]); LIST = all.filter(x => !x.includes(' ') && !GONE.includes(x));
-    await fill();
     LD = false;
   }
   async function fill() {
@@ -378,6 +395,7 @@ window.HEYA = (() => {
   }
   const rows = r => r.rk.map(x => '<span class="hy-r' + (x.rank === 1 ? ' c1' : '') + '"><b>' + x.rank + '</b><span>' + esc(x.name) + '</span><i' + (x.neg ? ' class="neg"' : '') + '>' + esc(x.pt) + '</i></span>').join('');
   function draw() {
+    if (!LIST) return;   // 元に戻した後の、読み直しを待つ間
     const now = [], old = [];
     LIST.slice(0, MAX).forEach(k => {
       const i = info(k), d = DS[k], rc = conf(C, k), st = d ? state(rc, d) : d === null ? 'ng' : 'yomi', day = i.md + '（' + i.w + '）';
@@ -393,7 +411,8 @@ window.HEYA = (() => {
     // 名前を打っている間に上の欄が出たときは、打っている欄が動かないように、増えた分だけ画面を送る
     if (el.dataset.v !== h) { const a = document.activeElement, t = a && a.closest && a.closest('#hy-new') ? a.getBoundingClientRect().top : null; el.dataset.v = h; el.innerHTML = h; if (t !== null) scrollBy({ top: a.getBoundingClientRect().top - t, behavior: 'instant' }); }
     const l = (old.join('') || '<p class="hy-note">完了した記録が、ここに残ります。</p>') + (more > 0 ? '<button type="button" class="hy-b hy-more">もっと見る（あと' + more + '件）</button>' : '')
-      + (GONE.length ? '<details class="hy-d"><summary>一覧から消した記録（' + GONE.length + '件）</summary><div>' + GONE.map(k => '<div class="hy-g"><span>' + info(k).md + '（' + info(k).w + '） ' + info(k).time + '<br>' + info(k).mode + '人麻雀</span><button type="button" class="hy-b" data-k="' + k + '">元に戻す</button></div>').join('') + '<p class="hy-msg" role="alert"></p></div></details>' : '');
+      + (GONE.length ? '<details class="hy-d"><summary>一覧から消した記録（' + GONE.length + '件）</summary><div>' + GONE.map(k => '<div class="hy-g"><span>' + info(k).md + '（' + info(k).w + '） ' + info(k).time + '<br>' + info(k).mode + '人麻雀</span><button type="button" class="hy-b" data-k="' + k + '">元に戻す</button></div>').join('')
+        + '<div class="hy-w"><p class="hy-note">空にすると、元に戻せなくなります。<br>「これまでの記録」は消えません。</p><button type="button" class="hy-b hy-clr">この欄を空にする</button></div><p class="hy-msg" role="alert"></p></div></details>' : '');
     const q = $('hy-list');
     if (q.dataset.v === l) return;
     const open = !!q.querySelector('details[open]');
@@ -402,8 +421,17 @@ window.HEYA = (() => {
     if (q.querySelector('.hy-more')) q.querySelector('.hy-more').addEventListener('click', () => { MAX += SHOW; fill(); });
     q.querySelectorAll('.hy-g button').forEach(b => b.addEventListener('click', async () => {
       busy(q, true);
-      if (await ixPut(b.dataset.k, b.dataset.k)) { LIST = null; q.dataset.v = ''; list(); } else { busy(q, false); say(q, NG, false); }
+      if (await ixPut(b.dataset.k, b.dataset.k)) { WR++; LIST = null; q.dataset.v = ''; list(); } else { busy(q, false); say(q, NG, false); }
     }));
+    if (q.querySelector('.hy-clr')) q.querySelector('.hy-clr').addEventListener('click', async () => {
+      const ks = GONE;
+      if (!confirm('一覧から消した記録（' + ks.length + '件）を空にします。\n空にすると、この画面からは元に戻せません。\n「これまでの記録」は消えません。\nよいですか？')) return;
+      busy(q, true); say(q, '空にしています…', true);
+      if (!await ixClear(ks)) { busy(q, false); say(q, NG, false); return; }
+      WR++; GONE = GONE.filter(k => !ks.includes(k)); q.dataset.v = ''; draw();
+      q.insertAdjacentHTML('beforeend', '<p class="hy-msg ok" role="alert">一覧から消した記録を空にしました。</p>');
+      list();
+    });
   }
 
   // ---- 点数入力のページに足す欄（ページの render のたびに呼ぶ） ----
@@ -532,7 +560,7 @@ body:has(#hy-new) .top{display:none}
 .hy-r>span{overflow-wrap:anywhere}.hy-r i{font-style:normal;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}.hy-r i.neg{color:var(--ng)}
 html .hy-d.hy-d{margin:14px 0;padding:0;border:1px solid var(--line);border-radius:12px;background:var(--card)}
 html .hy-d.hy-d>summary{min-height:52px;margin:0;padding:8px 12px;font-size:1.0625rem;cursor:pointer}.hy-d>div{padding:0 14px 14px}
-.hy-g{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--line);font-size:1.0625rem;line-height:1.5}.hy-g .hy-b{margin:0}
+.hy-g{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--line);font-size:1.0625rem;line-height:1.5}.hy-g .hy-b{margin:0}.hy-d .hy-w .hy-note{margin:0}
 #entry :is(#hy-end,#hy-stop){margin:14px 0}:is(#hy-end,#hy-stop) .hy-lab{margin-top:0}
 #hy-stop .hy-b{margin-top:0}
 /* 完了は1日に1回だけ。何度も押す「送信する」と見分けがつくように、白地にする */

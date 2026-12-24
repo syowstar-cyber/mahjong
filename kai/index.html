@@ -380,7 +380,7 @@ const needPart = (src, name) => PARTS[name] || (PARTS[name] = new Promise(ok => 
 }));
 const needSettei = c => c.settei !== true ? Promise.resolve(true) : needPart('settei.js?v=3', 'SETTEI');
 // 記録ごとに回を分ける会（taikai.json の heya。2026-12-24 Halu雀）だけ、その部品（heya.js）も読み込む。4ページとも同じ
-const needHeya = async () => (await Promise.all([needPart('settei.js?v=3', 'SETTEI'), needPart('heya.js?v=2', 'HEYA')])).every(Boolean);
+const needHeya = async () => (await Promise.all([needPart('settei.js?v=3', 'SETTEI'), needPart('heya.js?v=3', 'HEYA')])).every(Boolean);
 const bare = () => document.documentElement.classList.remove('mada');
 // ---- 半荘の数を決めない会（taikai.json の jiyu が true。2026-12-23 早川麻雀研究会「4人で半日するので、何回も半荘を登録できるように」） ----
 // 1卓の人数だけで打ち、終わるたびに次の半荘を入れる。prelim は入れられる上限（受け口は20まで）。

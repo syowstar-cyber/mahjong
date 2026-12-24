@@ -967,7 +967,7 @@ const PARTS = {};
 const needPart = (src, name) => PARTS[name] || (PARTS[name] = new Promise(ok => {
   const s = document.createElement('script'); s.src = src; s.onload = () => ok(!!window[name]); s.onerror = () => { s.remove(); delete PARTS[name]; ok(false); }; document.head.appendChild(s);
 }));
-const needHeya = async () => (await Promise.all([needPart('../settei.js?v=3', 'SETTEI'), needPart('../heya.js?v=2', 'HEYA')])).every(Boolean);
+const needHeya = async () => (await Promise.all([needPart('../settei.js?v=3', 'SETTEI'), needPart('../heya.js?v=3', 'HEYA')])).every(Boolean);
 const bare = () => document.documentElement.classList.remove('mada');
 async function load() {
   if (!G_OK) { setup('会の名前（URL の ?g=）の形が違います。'); return; }
