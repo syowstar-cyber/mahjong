@@ -120,8 +120,10 @@ window.HEYA = (() => {
 
   // ---- 部品（名前の欄・QR・URL を送る） ----
   const PARTS = {};
+  // 読めなければ1.5秒待って、3回まで試す（ページの needPart と同じ）
   const need = (src, name) => PARTS[name] || (PARTS[name] = new Promise(ok => {
-    const s = document.createElement('script'); s.src = BASE + src; s.onload = () => ok(!!window[name]); s.onerror = () => { s.remove(); delete PARTS[name]; ok(false); }; document.head.appendChild(s);
+    const go = n => { const s = document.createElement('script'); s.src = BASE + src; s.onload = () => ok(!!window[name]); s.onerror = () => { s.remove(); if (n < 3) setTimeout(go, 1500, n + 1); else { delete PARTS[name]; ok(false); } }; document.head.appendChild(s); };
+    go(1);
   }));
   const say = (el, t, ok) => { const m = el.querySelector('.hy-msg'); if (m) { m.textContent = t; m.className = 'hy-msg ' + (ok ? 'ok' : 'ng'); } };
   const busy = (el, on) => el.querySelectorAll('button').forEach(b => { b.disabled = on; });
@@ -346,6 +348,7 @@ window.HEYA = (() => {
     const j = await SETTEI.post(conf(C, NK), { action: 'roster', names: nmPut(v) });
     if (!good(j)) { busy(f, false); say(f, NG, false); return; }
     pastAdd(v); ss.set('new', { k: NK, d: j.data }); ls.set('reg', NK);
+    if (ls.get('reg') !== NK) await ixPut(NK, NK);   // 覚えられない端末（Cookie を全部止めた設定など）は、ここで一覧に置く。ふだんは次の画面で置く（待たせない）
     location.href = url('', NK) + '#qr';
   }
 
@@ -537,13 +540,14 @@ html .hy-nm label{display:grid;grid-template-columns:1.4em minmax(0,1fr);align-i
 html .hy-nm label[hidden]{display:none}
 .hy-nm label span{color:var(--muted);text-align:center;font-variant-numeric:tabular-nums}
 html .hy-nm.hy-nm.hy-nm input{width:100%;min-height:56px;padding:0 12px;border:2px solid var(--field);border-radius:8px;background:#fff;color:var(--fg);font-family:inherit;font-size:1.25rem;font-weight:700}
+@media (max-width:340px){html .hy-nm.hy-nm.hy-nm input{padding:0 6px}}
 /* 確定のボタンと知らせは、名前の一覧が長くても、画面の下に出しておく */
 .hy-fix{position:sticky;bottom:0;z-index:2;margin:0 -14px;padding:14px 14px 10px;background:linear-gradient(to bottom,transparent,var(--card) 12px)}
 .hy-fix .hy-go{margin:0}.hy-fix .hy-msg{margin:0 0 10px;padding-top:4px}
 body:has(#hy-new) .top{display:none}
 #hy-san{margin-bottom:0}
 .hy-chips{display:flex;flex-wrap:wrap;gap:8px}
-.hy-chips button{min-height:48px;padding:4px 14px;border:1px solid var(--field);border-radius:24px;background:#fff;color:var(--fg);font-family:inherit;font-size:1.125rem;cursor:pointer}
+.hy-chips button{min-height:48px;padding:4px 14px;border:1px solid var(--field);border-radius:24px;background:#fff;color:var(--fg);font-family:inherit;font-size:1.125rem;text-wrap:balance;cursor:pointer}
 .hy-chips button[aria-pressed=true]{border:2px solid var(--accent);background:var(--soft);font-weight:700}
 .hy-chips button[aria-pressed=true]::before{content:"✓ "}
 .hy-code{min-height:min(74vw,290px)}

@@ -84,7 +84,7 @@ body.m-fin .fin{display:flex}
 .now{font-size:.95rem}
 .ways{list-style:none;padding:0;margin:8px 0 0}
 .ways li{display:grid;grid-template-columns:6.4em minmax(0,1fr);gap:2px 8px;padding:7px 0;border-top:1px dashed var(--line)}
-.ways .how{font-weight:700}
+.ways .how{font-weight:700;overflow-wrap:anywhere}
 .ways .need{font-weight:700;font-size:1.12rem}
 .need.any{color:var(--ok)}
 .need.none{color:var(--ng)}
@@ -893,7 +893,15 @@ function pageLinks(c) {
 }
 function setup(msg) { $('setup').textContent = msg; $('setup').hidden = !msg; }
 const bust = u => u + (u.includes('?') ? '&' : '?') + 't=' + Date.now();
-async function getJson(u) { const r = await fetch(bust(u), { cache: 'no-store' }); if (!r.ok) throw new Error('http ' + r.status); return r.json(); }
+// 大会設定などのファイルを読む。通信で読めなければ1.5秒待って、3回まで試す（ファイルがないとき＝404 などは、すぐにあきらめる）
+async function getJson(u) {
+  for (let n = 1; ; n++) {
+    let r;
+    try { r = await fetch(bust(u), { cache: 'no-store' }); } catch (e) { if (n > 2) throw e; await new Promise(k => setTimeout(k, 1500)); continue; }
+    if (!r.ok) throw new Error('http ' + r.status);
+    return r.json();
+  }
+}
 // 受け口を読む（点数入力ページの getApi と同じ。読めなかったら少し待って、あと2回まで。1回は15秒で打ち切る）
 async function getApi(u) {
   for (let i = 0; ; i++) {
@@ -964,10 +972,12 @@ async function loadData(again) {
 }
 // 会によって要る部品（点数の設定 settei.js・Halu雀 heya.js）。4ページとも同じ
 const PARTS = {};
+// 電波の弱い所では、1回だけ読めないことがある。読めなければ1.5秒待って、3回まで試す（getJson・heya.js の need も同じ）
 const needPart = (src, name) => PARTS[name] || (PARTS[name] = new Promise(ok => {
-  const s = document.createElement('script'); s.src = src; s.onload = () => ok(!!window[name]); s.onerror = () => { s.remove(); delete PARTS[name]; ok(false); }; document.head.appendChild(s);
+  const go = n => { const s = document.createElement('script'); s.src = src; s.onload = () => ok(!!window[name]); s.onerror = () => { s.remove(); if (n < 3) setTimeout(go, 1500, n + 1); else { delete PARTS[name]; ok(false); } }; document.head.appendChild(s); };
+  go(1);
 }));
-const needHeya = async () => (await Promise.all([needPart('../settei.js?v=3', 'SETTEI'), needPart('../heya.js?v=3', 'HEYA')])).every(Boolean);
+const needHeya = async () => (await Promise.all([needPart('../settei.js?v=4', 'SETTEI'), needPart('../heya.js?v=4', 'HEYA')])).every(Boolean);
 const bare = () => document.documentElement.classList.remove('mada');
 async function load() {
   if (!G_OK) { setup('会の名前（URL の ?g=）の形が違います。'); return; }
@@ -982,7 +992,7 @@ async function load() {
   }
   bare();
   if (!c || !KAI_RE.test(String(c.kai || '')) || (c.mode !== 3 && c.mode !== 4) || !Number.isInteger(c.start) || !Number.isInteger(c.return) || !c.uma || typeof c.uma !== 'object') { setup('大会設定（taikai.json）の書き方が違います。'); return; }
-  if (c.settei === true && !await needPart('../settei.js?v=3', 'SETTEI')) { setup('点数の計算の部品（settei.js）を読めませんでした。少し待ってから、開き直してください。'); return; }
+  if (c.settei === true && !await needPart('../settei.js?v=4', 'SETTEI')) { setup('点数の計算の部品（settei.js）を読めませんでした。少し待ってから、開き直してください。'); return; }
   CFG = c; MODE = c.mode; OKA = (c.return - c.start) * c.mode / 100; START = c.settei === true ? null : c.start;
   API = String(c.api || '').trim();
   PRELIM = Array.from({ length: Number(c.prelim) || 0 }, (_, i) => String(i + 1));

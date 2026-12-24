@@ -262,6 +262,7 @@ html .tw>table.uk.uk :is(th,td):is(th,td):last-child{padding-right:10px}
 #settei summary{min-height:48px;font-size:1.0625rem;cursor:pointer}
 #settei details ul{margin:0 0 4px;padding-left:1.2em}#settei details li{font-size:1rem;line-height:1.6}
 #settei #se-uma{word-break:keep-all;overflow-wrap:anywhere}
+@media (max-width:379px){#settei #se-fr .sf{grid-template-columns:minmax(0,1fr)}#settei #se-from{width:100%}}
 @media (max-width:359px){#settei .sr label{gap:6px;padding:4px}}
 @media (max-width:319px){#settei .sbx{padding:4px 10px 12px}#settei dl>div,#settei .sf{grid-template-columns:minmax(0,1fr)}#settei select{width:100%}#settei .sf .un{justify-content:flex-end}
 #settei .sr{grid-template-columns:repeat(2,minmax(0,1fr))}#settei .sr label{gap:4px;padding:4px;font-size:1.0625rem}
@@ -507,21 +508,22 @@ html table.uk.uk tr{display:flex;flex-wrap:wrap}html table.uk.uk :is(th,td):is(t
 
   // ---- 点数入力ページの、罰符の欄（罰符ありで、ハコ下の人がいるときだけ、送信ボタンの上に出す。飛ばした人がもらう設定なら、その人を選ぶ） ----
   // o.cfg()・o.roster()・o.round()・o.rec()＝いまの大会設定・名簿・半荘・その半荘に入っている点数（なければ null）。o.touch()＝人が触ったときに呼ぶ（読み直しで欄を作り直さないように。#tobabox の data-on も付ける）。
-  // show(seats) を点棒が変わるたびに、reset() を半荘を替えたときに呼ぶ。送るときは miss()（まだ選んでいないハコ下の人）と put(r)（先に書く名簿の値）を使う
+  // show(seats, pm) を点棒が変わるたびに、reset() を半荘を替えたときに呼ぶ。pm＝送るときの並び（同じ点棒の人のうち、0.1pt多く取る人が前。罰符の分け方も、この並びで決まる）。送るときは miss()（まだ選んでいないハコ下の人）と put(r)（先に書く名簿の値）を使う
   function tobaBox(before, o) {
     const el = document.createElement('div'); el.id = 'tobabox'; el.hidden = true;
     before.before(el);
     el.addEventListener('focusin', () => { el.dataset.on = '1'; o.touch(); });
-    let W = {}, made = '', low = [], SE = [];
+    let W = {}, made = '', low = [], SE = [], PM = null;
     const v = () => at(o.cfg(), o.roster(), o.round()), name = p => nm(o.roster(), Number(p.slice(1)) - 1);
     function line() {
-      const c = o.cfg(), rec = { p: SE.map(s => s.p), raw: SE.map(s => s.raw) }, x = el.querySelector('.bl');
-      x.textContent = v().bapw && low.some(p => !W[p]) ? '' : '罰符: ' + moved(c, o.roster(), rec, bappu(c, o.roster(), o.round(), rec, W));
+      const c = o.cfg(), q = PM || SE.map((_, i) => i), a = [], x = el.querySelector('.bl');
+      bappu(c, o.roster(), o.round(), { p: q.map(i => SE[i].p), raw: q.map(i => SE[i].raw) }, W).forEach((b, k) => { a[q[k]] = b; });   // 送る並びで計算して、画面の並びで出す
+      x.textContent = v().bapw && low.some(p => !W[p]) ? '' : '罰符: ' + moved(c, o.roster(), { p: SE.map(s => s.p) }, a);
     }
     return {
-      show(seats) {
+      show(seats, pm) {
         const c = o.cfg(), full = seats.length === c.mode && seats.every(s => s.p && Number.isFinite(s.raw)), rec = o.rec();
-        SE = seats; low = full && o.round() && v().bap ? seats.filter(s => s.raw < 0).map(s => s.p) : [];
+        SE = seats; PM = full && pm ? pm : null; low = full && o.round() && v().bap ? seats.filter(s => s.raw < 0).map(s => s.p) : [];
         el.hidden = !low.length;
         if (!low.length) { made = ''; el.innerHTML = ''; return; }
         if (rec) low.forEach(p => { if (W[p] === undefined) W[p] = toba(o.roster(), o.round(), p); });
