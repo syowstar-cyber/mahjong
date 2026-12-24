@@ -894,13 +894,14 @@ function render() {
   setTitle(c.title);
   $('sub').textContent = '1人を選んで、その人の1日の流れを見るページ';
   pageLinks(c, DATA_ST === 'wait' ? null : resultDone());
-  const list = players(), sel = $('who'), od = whoOrder(list);
+  // nn＝数を決めない会で、名前がまだ届いていない。欄に番号（P1 など）を出さずに、待っていることを出す
+  const list = players(), sel = $('who'), od = whoOrder(list), nn = jiyu() && !DATA;
   sel.innerHTML = '';
-  sel.appendChild(new Option('（選ぶ）', ''));
-  od.rows.forEach(r => sel.appendChild(new Option((r.rank ? r.rank + '位 ' : '') + dnf(r.p), r.p)));
+  sel.appendChild(new Option(!nn ? '（選ぶ）' : DATA_ST === 'ng' ? '（名前を読めませんでした）' : '（読み込み中…）', ''));
+  if (!nn) od.rows.forEach(r => sel.appendChild(new Option((r.rank ? r.rank + '位 ' : '') + dnf(r.p), r.p)));
   $('whoord').textContent = od.how ? '（' + od.how + 'の順）' : '';
   if (!list.includes(WHO)) WHO = '';
-  sel.value = WHO;
+  sel.value = nn ? '' : WHO;
   if (mitei()) { $('sum').innerHTML = '<p class="small">人数が決まってから出ます。</p>'; ['flowh', 'flow', 'flownote', 'charts'].forEach(id => { $(id).hidden = true; }); }
   else renderWho();
   // 点数の最終更新は、点数が1卓でも入ってから出す（トップ・点数入力と同じ。前は名簿を送った時刻が出た）
