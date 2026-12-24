@@ -24,6 +24,7 @@ window.HEYA = (() => {
   // ほかのページへ移る。移る間に、違う画面を一瞬出さない（8秒たっても移れなければ、また出す）
   const go = u => { const s = document.body.style; s.visibility = 'hidden'; setTimeout(() => { s.visibility = ''; }, 8000); location.replace(u); };
   let C = null;   // 大会設定（taikai.json のまま）
+  let QT = false;   // 記録をやめている間（自動の読み直しで、ほかの画面に変えない）
 
   // この端末に覚える物。r:<k>＝完了した記録の中身（すぐ出すため）、names＝最近のメンバー、san＝Halu杯に参加した人、reg＝一覧にまだ置けていない記録
   const mem = (s, p) => ({
@@ -55,6 +56,7 @@ window.HEYA = (() => {
   const keep = (k, c, d) => ls.set('r:' + k, state(c, d) === 'owari' ? d : null);
   // 受け口を読むたびに、トップの外のページが呼ぶ。記録のページへ移るときは true（始まっていない・やめた・点数入力を見ている間に完了した）
   function leave(c, d) {
+    if (QT) return true;
     const st = state(c, d);
     keep(K, c, d);
     if (st === 'nai' || st === 'mae' || (st === 'owari' && CUR === 'score')) { go(url('', K)); return true; }
@@ -170,6 +172,7 @@ window.HEYA = (() => {
   }
   // 読めた記録を、進み具合に合わせて出す。late＝ページの読み込みが済んだ後（結果は、開き直して出す）
   function enter(rc, d, late) {
+    if (QT) return null;
     const st = d ? state(rc, d) : 'ng';
     if (st === 'owari') { if (late || (VIEW && VIEW !== 'yomi')) { go(url('', K)); return null; } return result(rc, d); }
     if (st === 'naka') { go(url('score/', K)); return null; }
@@ -237,12 +240,22 @@ window.HEYA = (() => {
   async function awake() {
     try { const w = await navigator.wakeLock.request('screen'); setTimeout(() => w.release().catch(() => {}), 600e3); } catch (e) {}
   }
-  // 始める前の記録をやめる（名前と、一覧の名前を消す）
+  // 点数が1つもない記録をやめる（名前・設定と、一覧の名前を消す）。QRの画面と、点数入力の画面から。
+  // 押したときに読み直し、ほかの端末で点数が入っていたら、やめない
   async function quit(rc, el) {
-    if (!confirm('この記録をやめて、トップに戻ります。よいですか？')) return;
+    const s = CUR === 'score';
+    if (!confirm('この記録をやめて、トップに戻ります。' + (s ? '\nほかの人も、この記録を使えなくなります。\n' + (EDITING && !untouched() ? '【注意】まだ送っていない点数があります。\n' : '') : '') + 'よいですか？')) return;
     busy(el, true); say(el, 'やめています…', true);
-    const j = await SETTEI.post(rc, { action: 'roster', names: Object.fromEntries(ps(rc.mode).map(p => [p, ''])) });
-    if (!good(j)) { busy(el, false); say(el, NG, false); return; }
+    const d = await SETTEI.get(rc);
+    if (d && SETTEI.done(d).length) {
+      busy(el, false); say(el, '', true);
+      if (!s) enter(rc, d, true);
+      else { render(d); if (END && !END.hidden) { say(END, 'ほかの端末で点数が入ったので、やめませんでした。', false); END.scrollIntoView({ block: 'center' }); } }
+      return;
+    }
+    QT = true;
+    const j = d && await SETTEI.post(rc, { action: 'roster', names: Object.fromEntries(ps(rc.mode).concat(Object.keys(d.roster || {})).map(p => [p, ''])) });
+    if (!good(j)) { QT = false; busy(el, false); say(el, NG, false); return; }
     ls.set('reg', null); await ixPut(K, '');   // 一覧に残っても、名前のない記録は出さない
     go(url(''));
   }
@@ -394,7 +407,7 @@ window.HEYA = (() => {
   }
 
   // ---- 点数入力のページに足す欄（ページの render のたびに呼ぶ） ----
-  let END = null, INN = null;
+  let END = null, INN = null, STOP = null;
   function score(d) {
     if (!END) {
       END = document.createElement('section'); END.id = 'hy-end'; END.className = 'hy-box';
@@ -404,10 +417,14 @@ window.HEYA = (() => {
       INN.innerHTML = '<summary>QRを出す・名前を直す</summary><div><p class="hy-p">スマホのカメラで読むと、この記録に入れます。</p>' + qrHtml + '<div id="hy-nmb"></div></div>';
       INN.addEventListener('toggle', () => qrPut(INN), { once: true });
       INN.addEventListener('toggle', () => { if (INN.open) nmForm(); });
-      $('rulebox').before(END); $('rulebox').after(INN);
+      STOP = document.createElement('section'); STOP.id = 'hy-stop'; STOP.className = 'hy-box';
+      STOP.innerHTML = '<p class="hy-lab">点数を入れずに終わるとき</p><button type="button" class="hy-b">この記録をやめる</button><p class="hy-msg" role="alert"></p>';
+      STOP.querySelector('button').addEventListener('click', () => quit(CFG, STOP));
+      $('rulebox').before(END); $('rulebox').after(INN, STOP);
       reg();
     }
-    END.hidden = !SETTEI.done(d).length;
+    // 点数が入ったら「完了」、1つもない間は「やめる」
+    END.hidden = !SETTEI.done(d).length; STOP.hidden = !END.hidden;
   }
   function nmForm() {
     const el = INN.querySelector('#hy-nmb');
@@ -516,7 +533,8 @@ body:has(#hy-new) .top{display:none}
 html .hy-d.hy-d{margin:14px 0;padding:0;border:1px solid var(--line);border-radius:12px;background:var(--card)}
 html .hy-d.hy-d>summary{min-height:52px;margin:0;padding:8px 12px;font-size:1.0625rem;cursor:pointer}.hy-d>div{padding:0 14px 14px}
 .hy-g{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--line);font-size:1.0625rem;line-height:1.5}.hy-g .hy-b{margin:0}
-#entry #hy-end{margin:14px 0}#hy-end .hy-lab{margin-top:0}
+#entry :is(#hy-end,#hy-stop){margin:14px 0}:is(#hy-end,#hy-stop) .hy-lab{margin-top:0}
+#hy-stop .hy-b{margin-top:0}
 /* 完了は1日に1回だけ。何度も押す「送信する」と見分けがつくように、白地にする */
 #hy-end .hy-go{margin-top:0;border:2px solid var(--accent);background:#fff;color:var(--accent)}
 #hy-fin{margin-top:20px}

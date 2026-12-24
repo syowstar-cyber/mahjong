@@ -552,7 +552,7 @@ const needPart = (src, name) => PARTS[name] || (PARTS[name] = new Promise(ok => 
 }));
 const needSettei = c => c.settei !== true ? Promise.resolve(true) : needPart('../settei.js?v=3', 'SETTEI');
 // 記録ごとに回を分ける会（taikai.json の heya。2026-12-24 Halu雀）だけ、その部品（heya.js）も読み込む。4ページとも同じ
-const needHeya = async () => (await Promise.all([needPart('../settei.js?v=3', 'SETTEI'), needPart('../heya.js?v=1', 'HEYA')])).every(Boolean);
+const needHeya = async () => (await Promise.all([needPart('../settei.js?v=3', 'SETTEI'), needPart('../heya.js?v=2', 'HEYA')])).every(Boolean);
 const bare = () => document.documentElement.classList.remove('mada');
 // 返し以上の人数で順位点が変わるとき（uma が表）は、その人数の行を使う。表にない人数は "1" の行。c＝その半荘に使う数字（cfgAt）
 function umaFor(raws, c) {
