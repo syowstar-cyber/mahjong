@@ -29,7 +29,8 @@ def fpt(n):
 
 def table_pts(raws, cfg):
     """1卓のポイント（0.1単位）。順位点は返し以上の人数で選ぶ（表のとき）。1位にオカ。同点は分けて、余りは起家に近い方へ。
-    ハコ下なしの半荘（点数の設定の hako が False）は、0点より下を0点として数え、足りなくなった分を1位から引く"""
+    ハコ下なしの半荘（点数の設定の hako が False）は、0点より下を0点として数え、足りなくなった分を1位から引く。
+    半荘ごとに五捨六入する会（maru が True）は、点棒を1,000点きざみにして数え、差を1位で合わせる（着順と浮きは、元の点棒で決める）"""
     M, ret = cfg["mode"], cfg["return"]
     if len(raws) != M:
         return [None] * len(raws)
@@ -37,6 +38,7 @@ def table_pts(raws, cfg):
     if isinstance(u, dict):
         u = u.get(str(sum(1 for r in raws if r >= ret)), u["1"])
     use = [max(r, 0) for r in raws] if cfg.get("hako") is False else raws
+    use = [settei_maru(r, 1000) for r in use] if cfg.get("maru") else use
     oka = ((ret - cfg["start"]) * M - (sum(use) - sum(raws))) // 100
     bonus = [round(x * 10) + (oka if i == 0 else 0) for i, x in enumerate(u)]
     order = sorted(range(M), key=lambda i: (-raws[i], i))
@@ -77,7 +79,7 @@ def junni_split(n, mode):
     return [mode + (1 if i >= k - add else 0) for i in range(k)]
 
 
-# ---- 点数の設定（持ち点・返し点・順位点・ハコ下・罰符・差しウマ・チップ） ----
+# ---- 点数の設定（持ち点・返し点・順位点・ハコ下・罰符・差しウマ・チップ・端数） ----
 # taikai.json の settei が true の会だけ。受け口の名簿の P10 から後に置いた設定を読む。置き場の決まりと計算は kai/settei.js と同じ（どちらかを直したら、もう片方も直す）
 def settei_nums(s):
     return [int(x) for x in s.split(",")] if isinstance(s, str) and re.fullmatch(r"-?[0-9]{1,4}(,-?[0-9]{1,4})*", s) else None
@@ -95,18 +97,29 @@ def settei_uma(s, M):
     return u if u and len(u) == M and sum(u) == 0 else None
 
 
+def settei_hasu(roster):
+    """端数の扱い。0＝そのまま、1＝半荘ごとに五捨六入、2＝最後（全部確定したとき）に合計を五捨六入"""
+    return {"1": 1, "2": 2}.get(roster.get("P98"), 0)
+
+
+def settei_maru(x, u):
+    """五捨六入で u のきざみにする（点棒は1,000、合計は10＝1ポイント）。マイナスも、大きさで同じに見る"""
+    a = (abs(x) * 10 + u * 4) // (u * 10) * u
+    return a if x > 0 else -a
+
+
 def settei_at(cfg, roster, r):
     """r半荘目に使う設定。「f半荘目から」のうち、f が r 以下でいちばん大きいもの。なければ taikai.json の数字（ハコ下あり・罰符なし・差しウマなし）。
-    ①の後ろは、「,1」＝ハコ下なし、「,h,b」＝罰符 b ポイント（h: ハコ下あり0・なし1）、その後の「,1」＝飛ばした人がもらう（bapw。なければ1位）"""
-    M = cfg["mode"]
+    ①の後ろは、「,1」＝ハコ下なし、「,h,b」＝罰符 b ポイント（h: ハコ下あり0・なし1）、その後の「,1」＝飛ばした人がもらう（bapw。なければ1位）。maru＝点棒を半荘ごとに五捨六入する"""
+    M, maru = cfg["mode"], settei_hasu(roster) == 1
     n = M * (M - 1) // 2
     three = lambda x: s if (s := settei_nums(x)) and len(s) == 3 else [0, 0, 0]
     for f in range(min(int(r), 20), 0, -1):
         k1, k2, k3, k4 = (roster.get(f"P{10 + (f - 1) * 4 + k}") for k in range(4))
         m, u = re.fullmatch(r"([0-9]{2,3}),([0-9]{2,3})(?:,(1)|,([01]),([1-9][0-9]?|100)(,1)?)?", k1 or ""), settei_uma(k2, M)
         if m and 10 <= int(m[1]) <= int(m[2]) and u:
-            return {"start": int(m[1]) * 100, "return": int(m[2]) * 100, "uma": u, "hako": not m[3] and m[4] != "1", "bap": int(m[5] or 0), "bapw": bool(m[6]), "sashi": [max(0, x) for x in (three(k3) + three(k4))[:n]]}
-    return {"start": cfg["start"], "return": cfg["return"], "uma": cfg["uma"], "hako": True, "bap": 0, "bapw": False, "sashi": [0] * n}
+            return {"start": int(m[1]) * 100, "return": int(m[2]) * 100, "uma": u, "hako": not m[3] and m[4] != "1", "bap": int(m[5] or 0), "bapw": bool(m[6]), "sashi": [max(0, x) for x in (three(k3) + three(k4))[:n]], "maru": maru}
+    return {"start": cfg["start"], "return": cfg["return"], "uma": cfg["uma"], "hako": True, "bap": 0, "bapw": False, "sashi": [0] * n, "maru": maru}
 
 
 def settei_pairs(cfg, v):
@@ -253,11 +266,21 @@ def build(cfg, kumi, data):
         q = rk[i - 1] if i else None
         prank[p] = prank[q] if q and tot[q] == tot[p] and (p not in cmpof or cmpof[p](q, p) == 0) else i + 1
 
+    # 「最後に五捨六入」の会は、全部確定したら合計を1ポイントきざみにする（順位は、丸める前の合計で決めた後）。差は1位が引き受ける（1位が同点なら分ける）
+    hasu, hs, locks = settei_hasu(roster) if settei else 0, {p: 0 for p in players}, {int(x) for x in (cfg.get("locked") or []) + (data.get("locked") or []) if str(x).isdigit()}
+    kari = dict(tot)   # 丸める前の合計（同じ合計だったかを見る）
+    if hasu == 2 and all(i in locks for i in range(1, cfg["prelim"] + 1)):
+        top = [p for p in rk if prank[p] == 1]
+        q, m = divmod(sum(tot.values()) - sum(settei_maru(tot[p], 10) for p in rk if p not in top), len(top))
+        for p in rk:
+            v = q + (1 if top.index(p) < m else 0) if p in top else settei_maru(tot[p], 10)
+            hs[p], tot[p] = v - tot[p], v
+
     def kime(p):
         """同じ合計の人と、何で順位が分かれたか（点数入力ページの tieBy と同じ）"""
         if not heikin:
             return "年齢"
-        same = any(q != p and cnt[q] > 0 and tot[q] == tot[p] and pos[p] * cnt[q] == pos[q] * cnt[p] for q in players)
+        same = any(q != p and cnt[q] > 0 and kari[q] == kari[p] and pos[p] * cnt[q] == pos[q] * cnt[p] for q in players)
         return f"{M}着率" if same else "平均順位"
     # 決勝: 決勝の点数が入った人を上に。1半荘なら素点、複数なら決勝のポイント合計。卓をまたいで比べ、同点は予選の順位（1半荘の同じ卓は起家に近い方）
     fin = {}
@@ -337,6 +360,7 @@ def build(cfg, kumi, data):
             L.append(f"- 点数の設定（{sp}）: {v['start']:,}点持ち{v['return']:,}点返し・順位点 " + (row(v["uma"]) if isinstance(v["uma"], list) else "、".join(f"{k}人浮き {row(u)}" for k, u in v["uma"].items() if k != "0"))
                      + f"・ハコ下{'あり' if v['hako'] else 'なし'}・罰符 " + (f"{v['bap']}pt（{'飛ばした人' if v['bapw'] else '1位'}がもらう）" if v["bap"] else "なし") + "・差しウマ " + ("、".join(f"{dn(a)}と{dn(b)} {w}pt" for a, b, w in settei_pairs(cfg, v)) or "なし") + "。")
         L.append("- チップ: " + (f"1人{chip['start']}枚から・1枚 {chip['rate'] / 10:.1f}pt。" + ("数えた枚数は " + "・".join(f"{dn(f'P{i}')} {e}枚" for i, e in enumerate(chip["end"], 1)) if chip["end"] else "枚数がまだ入っていない（合計に足していない）") if chip["on"] else "なし") + "。")
+        L.append("- 端数: " + ("そのまま", "半荘ごとに五捨六入（差は1位で合わせる）", "最後に五捨六入（" + ("差は1位で合わせる。順位は、丸める前の合計で決めた" if any(hs.values()) else "端数が出なかったか、まだ完了していない") + "）")[hasu] + "。")
     if out_last:
         L.append(f"- 途中で抜けた人: {'・'.join(dn(p) for p in out_last)}。")
     if jiyu:
@@ -347,13 +371,13 @@ def build(cfg, kumi, data):
     for x in rows:
         win = "　優勝" if x["rank"] == 1 and not x["tie"] and not short else ""
         L.append(f"| {x['rank']}{' 同点' if x['tie'] else ''} | {dn(x['p'])}{win} | {x['how']} | {x['val']} |")
-    # 罰符（払った人がいるときだけ）・差しウマ・チップ（使った会だけ）の列
-    ex = ([("罰符", bap)] if paid else []) + ([("差しウマ", sashi)] if any(any(v["sashi"]) for v in at.values()) else []) + ([("チップ", chips)] if chip["end"] else [])
+    # 罰符（払った人がいるときだけ）・差しウマ・チップ（使った会だけ）・端数（最後に五捨六入して動いたときだけ）の列
+    ex = ([("罰符", bap)] if paid else []) + ([("差しウマ", sashi)] if any(any(v["sashi"]) for v in at.values()) else []) + ([("チップ", chips)] if chip["end"] else []) + ([("端数", hs)] if any(hs.values()) else [])
     L += ["", f"## {yo or '半荘ごと'}の集計", "", "| 順位 | 名前 | " + " | ".join(prelim + [t for t, _ in ex]) + " | 合計 |", "|---|---|" + "---|" * (len(prelim) + len(ex)) + "---|"]
     for p in rk:
         cells = [fpt(by[p][r]) if r in by[p] else ("抜け" if p in rest_by[r] else "お休み" if p in out_by[r] else "") for r in prelim] + [fpt(d[p]) for _, d in ex]
         tie = cnt[p] > 0 and any(q != p and cnt[q] > 0 and prank[q] == prank[p] for q in players)
-        split = p in cmpof and cnt[p] > 0 and any(q != p and cnt[q] > 0 and tot[q] == tot[p] for q in players)
+        split = p in cmpof and cnt[p] > 0 and any(q != p and cnt[q] > 0 and kari[q] == kari[p] for q in players)
         mark = " 同点" if tie else f" {kime(p)}" if split else ""
         L.append(f"| {prank[p]}{mark} | {dn(p)} | " + " | ".join(cells) + f" | {fpt(tot[p]) if cnt[p] else ''} |")
     # 数を決めない会は1卓だけで、名簿の順に入れる（席の順ではない）ので、卓の番号と風を付けない

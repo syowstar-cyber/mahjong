@@ -392,9 +392,9 @@ const needPart = (src, name) => PARTS[name] || (PARTS[name] = new Promise(ok => 
   const go = n => { const s = document.createElement('script'); s.src = src; s.onload = () => ok(!!window[name]); s.onerror = () => { s.remove(); if (n < 3) setTimeout(go, 1500, n + 1); else { delete PARTS[name]; ok(false); } }; document.head.appendChild(s); };
   go(1);
 }));
-const needSettei = c => c.settei !== true ? Promise.resolve(true) : needPart('settei.js?v=4', 'SETTEI');
+const needSettei = c => c.settei !== true ? Promise.resolve(true) : needPart('settei.js?v=5', 'SETTEI');
 // 記録ごとに回を分ける会（taikai.json の heya。2026-12-24 Halu雀）だけ、その部品（heya.js）も読み込む。4ページとも同じ
-const needHeya = async () => (await Promise.all([needPart('settei.js?v=4', 'SETTEI'), needPart('heya.js?v=4', 'HEYA')])).every(Boolean);
+const needHeya = async () => (await Promise.all([needPart('settei.js?v=5', 'SETTEI'), needPart('heya.js?v=5', 'HEYA')])).every(Boolean);
 const bare = () => document.documentElement.classList.remove('mada');
 // ---- 半荘の数を決めない会（taikai.json の jiyu が true。2026-12-23 早川麻雀研究会「4人で半日するので、何回も半荘を登録できるように」） ----
 // 1卓の人数だけで打ち、終わるたびに次の半荘を入れる。prelim は入れられる上限（受け口は20まで）。
@@ -451,9 +451,9 @@ function jiyuRank() {
     + '</tbody></table></div>' + (nt ? '<p class="small">' + nt + '</p>' : '') + (rk.some(x => x.tie || x.kime) ? '<p class="small">' + tieNote() + '</p>' : '');
 }
 function jiyuHan() {
-  const by = Object.fromEntries(prelimStats().map(x => [x.p, x.by])), ps = Object.keys(by).sort((a, b) => pnum(a) - pnum(b));
+  const rk = prelimStats(), by = Object.fromEntries(rk.map(x => [x.p, x.by])), ps = Object.keys(by).sort((a, b) => pnum(a) - pnum(b));
   const h = '<div class="tw"><table class="han"><thead><tr><th>半荘</th>' + ps.map(p => '<th>' + esc(dn(p)) + '</th>').join('') + '</tr></thead><tbody>'
-    + (stOn() ? SETTEI.hanChip(CFG, ROSTER, ps) : '')
+    + (stOn() ? SETTEI.hanChip(CFG, ROSTER, ps, rk) : '')
     + cols().slice().reverse().map(r => '<tr><th>' + r + '</th>' + ps.map(p => { const b = by[p][r]; return b ? '<td><b' + (b.rank === 1 ? ' class="c1"' : '') + '>' + b.rank + '着</b><span' + (b.pts < 0 ? ' class="neg"' : '') + '>' + esc(fpt(b.pts)) + '</span></td>' : '<td></td>'; }).join('') + '</tr>' + (stOn() ? SETTEI.hanRows(CFG, ROSTER, by, ps, r) : '')).join('')
     + '</tbody></table></div>';
   return h.replace(/<span(?: class="(neg)")?>(?=[+\-−▲]\d{3})/g, (m, c) => '<span class="' + (c ? c + ' ' : '') + 'lg">');   // lg＝100pt以上の数（狭い画面で、その数だけ字を小さくする）
@@ -1088,7 +1088,7 @@ function umaFor(raws, c) {
   return u[String(n)] || u['1'];
 }
 // 計算に使う点棒。ハコ下なしの半荘（settei.js の hako が false）だけ、0点より下を0点として数える。足りなくなった分は、bonusOf で1位から引く（全員の合計は0のまま）
-const calcRaw = (v, c) => c.hako === false ? Math.max(v, 0) : v;
+const calcRaw = (v, c) => { const x = c.hako === false ? Math.max(v, 0) : v; return c.maru ? SETTEI.maru(x, 1000) : x; };
 // 順位点（0.1単位）。1位にはオカ（返し−持ち点）×人数を足す
 const bonusOf = (raws, c) => umaFor(raws, c).map((x, i) => Math.round(x * 10) + (i === 0 ? ((c.return - c.start) * MODE - raws.reduce((a, v) => a + calcRaw(v, c) - v, 0)) / 100 : 0));
 // 1卓の点棒 → 順位とポイント（0.1単位の整数）。全員そろっていなければ null。同点は順位点（オカ込み）を分け、割り切れない分は起家に近い方。
@@ -1140,6 +1140,7 @@ function prelimStats() {
   groups.forEach(({ g, cmp, i }) => g.forEach((x, m) => { const y = g[m - 1]; x.rank = y && (!cmp || cmp(y, x) === 0) ? y.rank : i + m + 1; }));
   list.forEach(x => { x.tie = x.n > 0 && list.some(y => y !== x && y.n > 0 && y.rank === x.rank); });
   groups.forEach(({ g, cmp }) => g.forEach(x => { x.kime = cmp && x.n > 0 && !x.tie && g.some(y => y !== x && y.n > 0) ? tieBy(g, x) : ''; }));
+  if (stOn()) SETTEI.fin(CFG, DATA || {}, list);   // 「最後に五捨六入」の会は、完了したら合計を丸める（順位を決めた後）
   return list;
 }
 const lineK = () => FINALS.length ? CFG.final.tables * MODE : 0;

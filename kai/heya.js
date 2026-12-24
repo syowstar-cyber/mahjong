@@ -4,7 +4,7 @@
 // 置き場と決まりの説明は kai/README.md の「記録ごとに回を分ける会」。点数の計算はここに書かない（トップの prelimStats と settei.js を使う）。直したら、読む8ページ（index・score・kojin・oras と、g/halujan/ の rule・rule4・tensu・tensu4）の ?v= を上げる。
 //
 // 記録1つ＝受け口の回1つ。記録の名前 k＝「日付-人数・始めた時刻・2字」（例 20261226-41305bk＝2026-12-26 の4人麻雀・13:05）。URL は ?g=halujan&k=<k>、回の名前は <heya>-<k>（24字ちょうど）。
-//   名簿 P1〜P4＝メンバー、P10〜P97＝点数の設定（settei.js）。P93 が入っていれば、始まっている。受け口の locked に1〜20半荘目が全部入っていれば、完了している。
+//   名簿 P1〜P4＝メンバー、P10〜P98＝点数の設定（settei.js）。P93 が入っていれば、始まっている。受け口の locked に1〜20半荘目が全部入っていれば、完了している。
 // 一覧＝<heya>-<年> の回の名簿 P1〜P99 に、k を1つずつ置く（99でいっぱいなら <heya>-<年>-2）。一覧から消した記録は、後ろに「 x」を付ける（点数は残るので、元に戻せる）。「この欄を空にする」は、その行だけを外す。
 window.HEYA = (() => {
   const BASE = new URL('.', document.currentScript.src).href, Q = new URLSearchParams(location.search), PATH = location.href.split(/[?#]/)[0].slice(BASE.length);
@@ -465,7 +465,7 @@ window.HEYA = (() => {
   }
   async function finish() {
     const rk = prelimStats(), w = rk.filter(x => x.rank === 1), k = SETTEI.chip(CFG, ROSTER), n = cols().length;
-    const ask = [n + '半荘で終わりにして、本日の結果を出します。', '・いまの1位 ' + w.map(x => dn(x.p)).join('・') + ' ' + fpt(w[0].total), EDITING && !untouched() ? '【注意】' + $('qround').value + '半荘目に、まだ送っていない点数があります。' : '', k.on && !k.end ? '【注意】チップの枚数が、まだ入っていません。' : '', '後で、続きに戻すこともできます。よいですか？'].filter(Boolean).join('\n');
+    const ask = [n + '半荘で終わりにして、本日の結果を出します。', '・いまの1位 ' + w.map(x => dn(x.p)).join('・') + ' ' + fpt(w[0].total), EDITING && !untouched() ? '【注意】' + $('qround').value + '半荘目に、まだ送っていない点数があります。' : '', k.on && !k.end ? '【注意】チップの枚数が、まだ入っていません。' : '', SETTEI.hasu(ROSTER) === 2 ? '・合計は、五捨六入して出します。' : '', '後で、続きに戻すこともできます。よいですか？'].filter(Boolean).join('\n');
     if (!confirm(ask)) return;
     busy(END, true); say(END, '結果を出しています…', true);
     const j = await SETTEI.post(CFG, { action: 'lock', rounds: seq(CFG.prelim).map(i => String(i + 1)), on: true });

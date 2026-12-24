@@ -553,9 +553,9 @@ const needPart = (src, name) => PARTS[name] || (PARTS[name] = new Promise(ok => 
   const go = n => { const s = document.createElement('script'); s.src = src; s.onload = () => ok(!!window[name]); s.onerror = () => { s.remove(); if (n < 3) setTimeout(go, 1500, n + 1); else { delete PARTS[name]; ok(false); } }; document.head.appendChild(s); };
   go(1);
 }));
-const needSettei = c => c.settei !== true ? Promise.resolve(true) : needPart('../settei.js?v=4', 'SETTEI');
+const needSettei = c => c.settei !== true ? Promise.resolve(true) : needPart('../settei.js?v=5', 'SETTEI');
 // 記録ごとに回を分ける会（taikai.json の heya。2026-12-24 Halu雀）だけ、その部品（heya.js）も読み込む。4ページとも同じ
-const needHeya = async () => (await Promise.all([needPart('../settei.js?v=4', 'SETTEI'), needPart('../heya.js?v=4', 'HEYA')])).every(Boolean);
+const needHeya = async () => (await Promise.all([needPart('../settei.js?v=5', 'SETTEI'), needPart('../heya.js?v=5', 'HEYA')])).every(Boolean);
 const bare = () => document.documentElement.classList.remove('mada');
 // 返し以上の人数で順位点が変わるとき（uma が表）は、その人数の行を使う。表にない人数は "1" の行。c＝その半荘に使う数字（cfgAt）
 function umaFor(raws, c) {
@@ -565,11 +565,11 @@ function umaFor(raws, c) {
   return u[String(n)] || u['1'];
 }
 // 計算に使う点棒。ハコ下なしの半荘（settei.js の hako が false）だけ、0点より下を0点として数える。足りなくなった分は、bonusOf で1位から引く（全員の合計は0のまま）
-const calcRaw = (v, c) => c.hako === false ? Math.max(v, 0) : v;
+const calcRaw = (v, c) => { const x = c.hako === false ? Math.max(v, 0) : v; return c.maru ? SETTEI.maru(x, 1000) : x; };
 // 順位点（0.1単位）。1位にはオカ（返し−持ち点）×人数を足す
 const bonusOf = (raws, c) => umaFor(raws, c).map((x, i) => Math.round(x * 10) + (i === 0 ? ((c.return - c.start) * MODE - raws.reduce((a, v) => a + calcRaw(v, c) - v, 0)) / 100 : 0));
 // 1卓の点棒（席の順＝東（起家）から）→ 順位とポイント（0.1単位の整数）。全員そろっていなければ null
-// （点棒−返し）÷1,000＋順位点。1位にはオカを足す。丸めない。
+// （点棒−返し）÷1,000＋順位点。1位にはオカを足す。丸めない（点数の設定の「端数」が「半荘ごとに五捨六入」の会だけ、点棒を先に1,000点きざみにする＝calcRaw）。
 // 同点は、その人たちで順位点（オカ込み）を分ける。0.1で割り切れない分は起家に近い方が多く取る（第20回と同じ）。
 // rank は並んだ順位の一番上、hi は一番下（同点でなければ同じ）。r＝半荘（その半荘の設定で計算する）
 function calcTable(raws, r) {
@@ -665,6 +665,7 @@ function prelimStats() {
   // 「平均順位」「3着率」「年齢」の印（kime）は、合計が同じ打った人がほかにいて、その決まりで順位が決まった人
   list.forEach(x => { x.tie = x.n > 0 && list.some(y => y !== x && y.n > 0 && y.rank === x.rank); });
   groups.forEach(({ g, cmp }) => g.forEach(x => { x.kime = cmp && x.n > 0 && !x.tie && g.some(y => y !== x && y.n > 0) ? tieBy(g, x) : ''; }));
+  if (stOn()) SETTEI.fin(CFG, DATA, list);   // 「最後に五捨六入」の会は、完了したら合計を丸める（順位を決めた後）
   return list;
 }
 const rankText = x => x.rank + (x.tie ? ' 同点' : x.kime ? ' ' + x.kime : '');
@@ -824,7 +825,7 @@ function ruleBox() {
   const c = Object.assign({}, CFG, cfgAt(qround.value)), oka = (c.return - c.start) * MODE / 100, okaNote = oka ? '（1位はオカ ' + fpt(oka) + ' を含む）' : '';
   const umaText = u => u.map((x, i) => (i + 1) + '位 ' + fpt(Math.round(x * 10) + (i === 0 ? oka : 0))).join('／');
   // たたんだ箱（開くと計算のしかた）。ふだんは点数の欄が先に見えるように
-  let h = '<summary>ポイントの計算（' + fmt(c.start) + '点持ち・' + fmt(c.return) + '点返し）</summary>① （点棒−' + fmt(c.return) + '）÷1,000。100点＝0.1ポイント（丸めない）<br>';
+  let h = '<summary>ポイントの計算（' + fmt(c.start) + '点持ち・' + fmt(c.return) + '点返し）</summary>① （点棒−' + fmt(c.return) + '）÷1,000。' + ['100点＝0.1ポイント（丸めない）', '点棒は、先に1,000点きざみに五捨六入する（差は1位で合わせる）', '100点＝0.1ポイント（完了したときに、合計を五捨六入する）'][stOn() ? SETTEI.hasu(ROSTER) : 0] + '<br>';
   if (Array.isArray(c.uma)) h += '② 順位点 ' + umaText(c.uma) + ' を足す' + okaNote + '<br>';
   else {
     h += '② 順位点は、浮き（点棒が返し以上の人）の人数で変わる' + okaNote + '<br>';
@@ -856,9 +857,9 @@ function tblHead() {
 }
 // 数を決めない会の、半荘ごとの着順とポイント（人が横・半荘が縦・新しい半荘が上）。トップの jiyuHan と同じ（どちらかを直したら、もう片方も直す）
 function jiyuHan() {
-  const by = Object.fromEntries(prelimStats().map(x => [x.p, x.by])), ps = Object.keys(by).sort((a, b) => pnum(a) - pnum(b));
+  const rk = prelimStats(), by = Object.fromEntries(rk.map(x => [x.p, x.by])), ps = Object.keys(by).sort((a, b) => pnum(a) - pnum(b));
   const h = '<div class="tw"><table class="han"><thead><tr><th>半荘</th>' + ps.map(p => '<th>' + esc(dn(p)) + '</th>').join('') + '</tr></thead><tbody>'
-    + (stOn() ? SETTEI.hanChip(CFG, ROSTER, ps) : '')
+    + (stOn() ? SETTEI.hanChip(CFG, ROSTER, ps, rk) : '')
     + cols().slice().reverse().map(r => '<tr><th>' + r + '</th>' + ps.map(p => { const b = by[p][r]; return b ? '<td><b' + (b.rank === 1 ? ' class="c1"' : '') + '>' + b.rank + '着</b><span' + (b.pts < 0 ? ' class="neg"' : '') + '>' + esc(fpt(b.pts)) + '</span></td>' : '<td></td>'; }).join('') + '</tr>' + (stOn() ? SETTEI.hanRows(CFG, ROSTER, by, ps, r) : '')).join('')
     + '</tbody></table></div>';
   return h.replace(/<span(?: class="(neg)")?>(?=[+\-−▲]\d{3})/g, (m, c) => '<span class="' + (c ? c + ' ' : '') + 'lg">');   // lg＝100pt以上の数（狭い画面で、その数だけ字を小さくする）

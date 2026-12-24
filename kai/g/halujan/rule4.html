@@ -99,7 +99,7 @@ details.ch[open]>summary{margin-bottom:12px}
 <div class="wrap">
   <header>
     <h1 id="ttl">🀄 Halu雀 ルール</h1>
-    <div class="sub">4人麻雀のルールです。第21回 四麻Halu杯と同じです（大会の進め方と、点数の設定を除く）。2026年12月24日版。</div>
+    <div class="sub">4人麻雀のルールです。第21回 四麻Halu杯と同じです（大会の進め方と、点数の設定を除く）。2026年12月25日版。</div>
   </header>
   <nav class="pnav" aria-label="ページ切り替え"><a class="hy" href="../../?g=halujan">トップ</a></nav>
   <!-- 点数の設定（持ち点・返し点・順位点・ハコ下・罰符・差しウマ・チップ）。中身は kai/settei.js の box が作る（2026-12-24 主催「点数の設定を変えられるようにして」「ルールの上段に入れて」） -->
@@ -128,6 +128,7 @@ details.ch[open]>summary{margin-bottom:12px}
 <tr><td>ハコ下の罰符</td><td id="q-bap">このページの一番上の「点数の設定」で決めます</td></tr>
 <tr><td>差しウマ</td><td id="q-sashi">このページの一番上の「点数の設定」で決めます</td></tr>
 <tr><td>チップ</td><td id="q-chip">このページの一番上の「点数の設定」で決めます</td></tr>
+<tr><td>端数</td><td id="q-hasu">このページの一番上の「点数の設定」で決めます</td></tr>
 <tr><td>進め方</td><td>半荘の数は決めない。終わるたびに点数を入れて、全部の半荘の合計ポイントで順位を決める</td></tr>
 <tr><td>チー</td><td><span class="yes">あり</span>　上家（左隣）の捨て牌だけ</td></tr>
 <tr><td>赤ドラ</td><td><span class="yes">あり</span>　5萬・5筒・5索が1枚ずつ</td></tr>
@@ -551,7 +552,7 @@ details.ch[open]>summary{margin-bottom:12px}
 <ul>
 <li>半荘が終わった時の持ち点で順位を決めます。</li>
 <li id="q-calc">持ち点・返し・順位点は、このページの一番上の「点数の設定」で決めます。</li>
-<li>1,000点が1ポイントです。100点は0.1ポイントで、丸めません。</li>
+<li>1,000点が1ポイント、100点が0.1ポイントです。</li>
 </ul>
 <div id="q-uma"></div>
 <div id="q-sa"></div>
@@ -596,6 +597,18 @@ details.ch[open]>summary{margin-bottom:12px}
 <li>どのアガリで何枚渡すかは、このページでは決めていません。始める前に4人で決めます。</li>
 </ul>
 <div class="ex">例: 20枚から始めて、1枚1pt。終わりに23枚なら+3.0、17枚なら▲3.0</div>
+<h3>端数（五捨六入） <span class="halu">Halu雀</span></h3>
+<ul>
+<li>1,000点より小さい分の扱いです。このページの一番上の「点数の設定」で、3つから決めます。</li>
+<li>「そのまま」なら、丸めずに0.1ポイントまで数えます。</li>
+<li>「半荘ごとに五捨六入」なら、点棒を1,000点きざみにしてから計算します。500点までは切り捨て、600点からは切り上げです。</li>
+<li>「最後に五捨六入」なら、完了したときに、合計を1ポイントきざみにします。0.5までは切り捨て、0.6からは切り上げです。</li>
+<li>マイナスは、大きさで見ます。▲1,500点は▲1,000点、▲1,600点は▲2,000点です。</li>
+<li>丸めて出た差は、1位で合わせます。全員の合計は、いつも0のままです。</li>
+<li>着順・浮き・罰符・差しウマは、丸める前の点棒で決めます。最後の順位は、丸める前の合計で決めます。</li>
+<li>半荘が同点で順位点を分けたときは、小数が残ることがあります。</li>
+</ul>
+<div class="ex">例: 30,000点返しで「半荘ごとに五捨六入」→ 23,500点は▲7.0、23,600点は▲6.0（順位点を足す前）</div>
 
 <h2 id="s12">12. 包（パオ）</h2>
 <p>役満を確定させる牌を鳴かせた人が、責任を負う決まりです。</p>
@@ -672,8 +685,8 @@ details.ch[open]>summary{margin-bottom:12px}
   <a class="top" href="#" title="上へ">↑</a>
   <footer class="copy" style="margin:28px 0 0;text-align:center;font-size:1rem;line-height:1.6;color:var(--muted,#5f6368)"><span style="display:inline-block">© 2026 syowstar-cyber</span>　<span style="display:inline-block">無断での転載・利用はご遠慮ください</span></footer>
 </div>
-<script src="../../settei.js?v=4"></script>
-<script src="../../heya.js?v=4"></script>
+<script src="../../settei.js?v=5"></script>
+<script src="../../heya.js?v=5"></script>
 <script>
 // Halu雀のルール（4人麻雀。3人麻雀は rule.html）。早川麻雀研究会の rule4.html（第21回 四麻Halu杯の写しから、大会だけの決まりを外した物）を、2026-12-24 に Halu雀へ移した。
 // 決まりは手書きで、記録ごとに変わる数字（持ち点・返し・順位点・ハコ下・罰符・差しウマ・チップ）だけを「点数の設定」から出す。
@@ -718,7 +731,7 @@ fetch('taikai.json?t=' + Date.now(), { cache: 'no-store' }).then(r => r.ok ? r.j
   if (HEYA.K) { SETTEI.box($('settei'), c, d => { if (d && !HEYA.leave(c, d)) nums(c, d); }); return; }
   $('settei').hidden = true; nums(c);
   $('q-start').textContent += '（始めるときに変えられます）';
-  ['q-hako', 'q-bap', 'q-sashi', 'q-chip'].forEach(id => { $(id).textContent = '記録を始めるときに決めます'; });
+  ['q-hako', 'q-bap', 'q-sashi', 'q-chip', 'q-hasu'].forEach(id => { $(id).textContent = '記録を始めるときに決めます'; });
 }).catch(setteiNg);
 function setteiNg() { if ($('settei-w')) $('settei-w').textContent = '点数の設定を読めませんでした（通信）。少し待ってから、開き直してください。'; }
 // 回ごとの数字を、早見表と11章に出す。d＝受け口の中身（設定を変えるたびに呼ぶ）
@@ -737,6 +750,7 @@ function nums(c0, d) {
   yesNo($('q-bap'), v.bap, v.bap ? v.bap + 'pt。半荘の終わりに0点より下の人が、' + SETTEI.morau(v) + 'へ払う' : 'ハコ下になっても、払うポイントはない');
   yesNo($('q-sashi'), sl.length, sl.length ? sl.join('、') + '。半荘ごとに、着順が下の人が上の人へ渡す' : '2人の間だけのポイントのやりとり');
   yesNo($('q-chip'), k.on, k.on ? '1人' + k.start + '枚から。1枚 ' + SETTEI.rateText(k) + '。最後に枚数を数える' : 'チップのやりとりはしない');
+  $('q-hasu').textContent = ['そのまま。100点は0.1ポイントで、丸めない', '半荘ごとに五捨六入。点棒を1,000点きざみにして計算する', '最後に五捨六入。完了したときに、合計を1ポイントきざみにする'][SETTEI.hasu(d.roster)];
 }
 function yesNo(td, on, t) { const s = document.createElement('span'); s.className = on ? 'yes' : 'no'; s.textContent = on ? 'あり' : 'なし'; td.replaceChildren(s, '　' + t); }
 // 順位点が固定の会だけ: 持ち点のままで終わったときのポイントと、順位で付く差（点棒の差のほか）。
@@ -763,6 +777,7 @@ const QW = [
   ['北(?!家)|抜きドラ', '北(?!家)|ペー|抜きドラ|ヌキドラ'],
   ['北家|東家|南家|西家', '北家|東家|南家|西家|ペーチャ|トンチャ|ナンチャ|シャーチャ'],
   ['ツモは3人|子の払い|オール', 'ツモ損|ツモゾン|ツモの払い|ツモの点|オール'],
+  ['端数|五捨六入', '端数|五捨六入|四捨五入|切り?捨て|切り?上げ|丸め'],
   ['チー(?!トイ|ホ)', 'チー(?!トイ|ホ)|吃'],
   ['ポン', 'ポン|碰'],
   ['カン|槓', 'カン(?!チャン)|槓'],

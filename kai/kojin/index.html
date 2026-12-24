@@ -293,9 +293,9 @@ const needPart = (src, name) => PARTS[name] || (PARTS[name] = new Promise(ok => 
   const go = n => { const s = document.createElement('script'); s.src = src; s.onload = () => ok(!!window[name]); s.onerror = () => { s.remove(); if (n < 3) setTimeout(go, 1500, n + 1); else { delete PARTS[name]; ok(false); } }; document.head.appendChild(s); };
   go(1);
 }));
-const needSettei = c => c.settei !== true ? Promise.resolve(true) : needPart('../settei.js?v=4', 'SETTEI');
+const needSettei = c => c.settei !== true ? Promise.resolve(true) : needPart('../settei.js?v=5', 'SETTEI');
 // 記録ごとに回を分ける会（taikai.json の heya。2026-12-24 Halu雀）だけ、その部品（heya.js）も読み込む。4ページとも同じ
-const needHeya = async () => (await Promise.all([needPart('../settei.js?v=4', 'SETTEI'), needPart('../heya.js?v=4', 'HEYA')])).every(Boolean);
+const needHeya = async () => (await Promise.all([needPart('../settei.js?v=5', 'SETTEI'), needPart('../heya.js?v=5', 'HEYA')])).every(Boolean);
 const bare = () => document.documentElement.classList.remove('mada');
 // 半荘の数を決めない会（taikai.json の jiyu が true。2026-12-23）。考え方はトップページの applyJiyu と同じで、このページは、点数が入った半荘だけを出す（次の半荘は出さない）
 const jiyu = () => !!(CFG && CFG.jiyu === true);
@@ -362,7 +362,7 @@ function umaFor(raws, c) {
   return u[String(n)] || u['1'];
 }
 // 計算に使う点棒。ハコ下なしの半荘（settei.js の hako が false）だけ、0点より下を0点として数える。足りなくなった分は、bonusOf で1位から引く（全員の合計は0のまま）
-const calcRaw = (v, c) => c.hako === false ? Math.max(v, 0) : v;
+const calcRaw = (v, c) => { const x = c.hako === false ? Math.max(v, 0) : v; return c.maru ? SETTEI.maru(x, 1000) : x; };
 const bonusOf = (raws, c) => umaFor(raws, c).map((x, i) => Math.round(x * 10) + (i === 0 ? ((c.return - c.start) * MODE - raws.reduce((a, v) => a + calcRaw(v, c) - v, 0)) / 100 : 0));
 // 1卓の点棒 → 順位とポイント（0.1単位の整数）。全員そろっていなければ null。同点は順位点（オカ込み）を分け、割り切れない分は起家に近い方。rank は並んだ順位の一番上、hi は一番下。r＝半荘（その半荘の設定で計算する）
 function calcTable(raws, r) {
@@ -412,6 +412,7 @@ function prelimStats(rs) {
   groups.forEach(({ g, cmp, i }) => g.forEach((x, m) => { const y = g[m - 1]; x.rank = y && (!cmp || cmp(y, x) === 0) ? y.rank : i + m + 1; }));
   list.forEach(x => { x.tie = x.n > 0 && list.some(y => y !== x && y.n > 0 && y.rank === x.rank); });
   groups.forEach(({ g, cmp }) => g.forEach(x => { x.kime = cmp && x.n > 0 && !x.tie && g.some(y => y !== x && y.n > 0) ? tieBy(g, x) : ''; }));
+  if (stOn() && !rs) SETTEI.fin(CFG, DATA || {}, list);   // 「最後に五捨六入」の会は、完了したら合計を丸める（順位を決めた後）
   return list;
 }
 // 途中で抜けた人（予選の最後の半荘の組み合わせ表で「お休み」）。決勝には進まない
@@ -567,7 +568,7 @@ const planFor = (k, p) => { const r = kumiRound(k); return r ? (r.tables || []).
 const jRange = j => j ? '（' + j.from + '〜' + (j.from + j.p.length - 1) + '位）' : '';
 // 段（1つの半荘）の並び。段の中身: lb 見出し・tm 時刻・t 卓・mates 同じ卓の人・raw 点棒・rank 着順・pts ポイント・done 点数が入った・
 // off 打たないわけ・wait まだ決まらないわけ・cum 予選の合計・prk その時点の予選の順位（その半荘までの全部の卓が入ったときだけ）・prev 1つ前の段の予選の順位・fcum 決勝の合計・
-// bp 罰符・sa 差しウマ・chip チップの段（点数の設定を変えられる会だけ。数えた枚数が入ったら、最後の半荘の後に1つ足す）
+// bp 罰符・sa 差しウマ・chip 半荘ではない段（点数の設定を変えられる会だけ。チップは数えた枚数が入ったら、端数は「最後に五捨六入」で完了したら、最後の半荘の後に足す）
 function steps(p) {
   const out = [], pdone = PRELIM.every(roundDone);
   let cum = 0, n = 0, full = true, prev = null;
@@ -593,6 +594,8 @@ function steps(p) {
     const x = prelimStats().find(y => y.p === p), k = SETTEI.chip(CFG, ROSTER);
     out.push({ chip: true, lb: 'チップ', tb: k.start + '枚 → ' + k.end[pnum(p) - 1] + '枚', pts: cp[p], done: true, cum: cum + cp[p], prk: x.rank, ptie: x.tie, prev });
   }
+  const fx = stOn() && n ? prelimStats().find(y => y.p === p) : null;
+  if (fx && fx.uchi.hasu) out.push({ chip: true, lb: '端数', tb: '合計を五捨六入', pts: fx.hasu, done: true, cum: fx.total, prk: fx.rank, ptie: fx.tie, prev: out[out.length - 1].prk });
   if (!(CFG.final.tables > 0) || !FINALS.length) return out;
   // 決勝と順位決定戦。受け口の記録にいればその卓。まだなら、予選の順位から決まる卓（トップページの finalNext と同じ見方。卓の境目の同点は運営が決める）
   const T = CFG.final.tables, K = T * MODE, J = junniOn(), pr = {};
@@ -754,12 +757,13 @@ function drawChart(cv, o) {
   let g = '';
   if (o.band) g += '<rect class="band" x="' + f(M.l) + '" y="' + f(Y(o.band[0])) + '" width="' + f(w) + '" height="' + f(Y(o.band[1]) - Y(o.band[0])) + '"/>';
   o.ticks.forEach(k => { const y = f(Y(k.v)); g += '<line class="' + (o.zero && k.v === 0 ? 'z' : 'gl') + '" x1="' + f(M.l) + '" x2="' + f(W - M.r) + '" y1="' + y + '" y2="' + y + '"/><text class="tk" x="' + f(M.l - 6) + '" y="' + y + '" dy=".35em" text-anchor="end">' + esc(k.t) + '</text>'; });
-  // 枠の名前。最後の枠は必ず出す（「チップ」など、右端からはみ出す名前は内へ寄せる）。番号は、隣と重ならない間隔にそろえ（13半荘からは1つおき。狭い画面では3つおき）、最後の枠の名前と重なる番号は出さない
-  const xe = o.xl.length - 1, nb = /^\d+$/.test(o.xl[xe]) ? xe : xe - 1, xw = o.xl.map(t => txtW(t, fs) + 3), xx = i => Math.min(X(i), W - 1 - (xw[i] - 3) / 2);
+  // 枠の名前。最後の枠は必ず出す（「チップ」「端数」など、右端からはみ出す名前は内へ寄せる。番号でない枠が2つ続いて重なるときは、最後だけを出す）。番号は、隣と重ならない間隔にそろえ（13半荘からは1つおき。狭い画面では3つおき）、出した枠の名前と重なる番号は出さない
+  const xe = o.xl.length - 1, nb = o.xl.reduce((a, t, i) => /^\d+$/.test(t) ? i : a, 0), xw = o.xl.map(t => txtW(t, fs) + 3), xx = i => Math.min(X(i), W - 1 - (xw[i] - 3) / 2);
   let st = nb >= 12 ? 2 : 1;
   while (st < 10 && w / o.n * st < Math.max(...xw.slice(0, nb + 1))) st += st > 1 ? 2 : 1;
+  const hit = (i, j) => xx(j) - xx(i) < (xw[i] + xw[j]) / 2, nm = o.xl.map((_, i) => i).filter(i => i === xe || (i > nb && !hit(i, xe)));
   o.xl.forEach((t, i) => {
-    if (i < xe && ((nb - i) % st || xx(xe) - xx(i) < (xw[i] + xw[xe]) / 2)) return;
+    if (!nm.includes(i) && (i > nb || (nb - i) % st || nm.some(j => hit(i, j)))) return;
     g += '<text class="tk" x="' + f(xx(i)) + '" y="' + (H - 8) + '" text-anchor="middle">' + esc(t) + '</text>';
   });
   g += '<text class="tk" x="' + f(M.l - 6) + '" y="' + (H - 8) + '" text-anchor="end">半荘</text>';
@@ -838,12 +842,12 @@ function renderCharts(p, ss) {
   CH = { p, ss };
   const box = $('charts'), gone = goneList(), N = prelimStats().filter(y => !gone.includes(y.p)).length, fr = finalOf(p);
   const hasF = CFG.final.tables > 0 && FINALS.length > 0, K = hasF ? CFG.final.tables * MODE : 0;
-  const ex = s => s.chip ? 'チップ ' + fpt(s.pts) : s.done && s.rank ? 'この半荘 ' + s.rank + '着 ' + fpt(s.pts) + (s.bp ? '・罰符 ' + fpt(s.bp) : '') + (s.sa ? '・差しウマ ' + fpt(s.sa) : '') : s.off || '';
-  // チップの段（最後の半荘の次の枠）
-  const ck = ss.some(s => s.chip), xi = s => s.chip ? PRELIM.length : PRELIM.indexOf(s.k), xs = a => ck ? a.concat('チップ') : a;
-  const rp = ss.filter(s => (s.pre || s.chip) && s.prk).map(s => ({ i: xi(s), v: s.prk, s1: s.prk + '位' + (s.ptie ? '（同点）' : ''), s2: s.chip ? 'チップの後' : yosen() + s.k + '半荘目の後', s3: ex(s) }));
+  const ex = s => s.chip ? s.lb + ' ' + fpt(s.pts) : s.done && s.rank ? 'この半荘 ' + s.rank + '着 ' + fpt(s.pts) + (s.bp ? '・罰符 ' + fpt(s.bp) : '') + (s.sa ? '・差しウマ ' + fpt(s.sa) : '') : s.off || '';
+  // チップと端数の段（最後の半荘の次の枠）
+  const cs = ss.filter(s => s.chip), ck = cs.length, xi = s => s.chip ? PRELIM.length + cs.indexOf(s) : PRELIM.indexOf(s.k), xs = a => a.concat(cs.map(s => s.lb));
+  const rp = ss.filter(s => (s.pre || s.chip) && s.prk).map(s => ({ i: xi(s), v: s.prk, s1: s.prk + '位' + (s.ptie ? '（同点）' : ''), s2: s.chip ? s.lb + 'の後' : yosen() + s.k + '半荘目の後', s3: ex(s) }));
   if (hasF && fr && rp.length) rp.push({ i: PRELIM.length, v: fr.rank, s1: fr.rank + '位' + (fr.tie ? '（同点）' : ''), s2: '最終順位', s3: howOf(fr), dash: true });
-  const pp = ss.filter(s => (s.pre || s.chip) && s.cum !== undefined).map(s => ({ i: xi(s), v: s.cum, s1: fpt(s.cum), s2: s.chip ? 'チップの後の合計' : yosen() + s.k + '半荘目までの合計', s3: ex(s) }));
+  const pp = ss.filter(s => (s.pre || s.chip) && s.cum !== undefined).map(s => ({ i: xi(s), v: s.cum, s1: fpt(s.cum), s2: s.chip ? s.lb + 'の後の合計' : yosen() + s.k + '半荘目までの合計', s3: ex(s) }));
   $('rkfig').hidden = !rp.length; $('ptfig').hidden = !pp.length; box.hidden = !rp.length && !pp.length;
   if (box.hidden) return;
   $('ptnote').textContent = (FINALS.length ? '予選の合計' : '合計') + '（pt）';
@@ -853,17 +857,17 @@ function renderCharts(p, ss) {
     const nmax = Math.max(N, ...rp.map(q => q.v)), band = K > 0 && K < nmax ? [0.5, K + 0.5] : null;
     $('rknote').innerHTML = band ? '<svg class="sw" width="14" height="10" aria-hidden="true" focusable="false"><rect class="band" width="14" height="10" rx="2"/></svg>決勝卓（1〜' + K + '位）' : '';
     drawChart($('rkcv'), {
-      n: PRELIM.length + (hasF || ck ? 1 : 0), xl: xs(PRELIM.concat(hasF ? ['最終'] : [])), top: 0.5, bot: nmax + 0.5,
+      n: PRELIM.length + (hasF ? 1 : ck), xl: xs(PRELIM.concat(hasF ? ['最終'] : [])), top: 0.5, bot: nmax + 0.5,
       ticks: rankTicks(nmax, K).map(v => ({ v, t: v + '位' })), band, pts: rp, lab: pick(rp, (a, b) => a < b), fmt: q => q.v + '位',
-      aria: '順位の推移。' + rp.map(q => (q.dash ? '最終順位' : q.i === PRELIM.length ? 'チップの後' : yosen().trim() + PRELIM[q.i] + '半荘目の後') + ' ' + q.v + '位').join('、')
+      aria: '順位の推移。' + rp.map(q => (q.dash ? '最終順位' : q.i >= PRELIM.length ? cs[q.i - PRELIM.length].lb + 'の後' : yosen().trim() + PRELIM[q.i] + '半荘目の後') + ' ' + q.v + '位').join('、')
     });
   }
   if (pp.length) {
     const tk = ptTicks(Math.min(...pp.map(q => q.v)), Math.max(...pp.map(q => q.v)));
     drawChart($('ptcv'), {
-      n: PRELIM.length + (ck ? 1 : 0), xl: xs(PRELIM.slice()), top: tk[tk.length - 1], bot: tk[0],
+      n: PRELIM.length + ck, xl: xs(PRELIM.slice()), top: tk[tk.length - 1], bot: tk[0],
       ticks: tk.map(v => ({ v, t: ptTick(v) })), zero: true, pts: pp, lab: pick(pp, (a, b) => a > b), fmt: q => fpt(q.v),
-      aria: '累計ポイントの推移（' + (FINALS.length ? '予選の合計' : '合計') + '）。' + pp.map(q => (q.i === PRELIM.length ? 'チップの後 ' : PRELIM[q.i] + '半荘目まで ') + fpt(q.v)).join('、')
+      aria: '累計ポイントの推移（' + (FINALS.length ? '予選の合計' : '合計') + '）。' + pp.map(q => (q.i >= PRELIM.length ? cs[q.i - PRELIM.length].lb + 'の後 ' : PRELIM[q.i] + '半荘目まで ') + fpt(q.v)).join('、')
     });
   }
 }
