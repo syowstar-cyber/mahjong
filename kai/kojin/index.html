@@ -283,7 +283,7 @@ function checkCfg(c) {
 const stOn = () => !!(CFG && CFG.settei === true && window.SETTEI);
 const cfgAt = r => stOn() ? SETTEI.at(CFG, ROSTER, r) : CFG;
 const needSettei = c => c.settei !== true || window.SETTEI ? Promise.resolve(true) : new Promise(ok => {
-  const s = document.createElement('script'); s.src = '../settei.js?v=1'; s.onload = () => ok(!!window.SETTEI); s.onerror = () => { s.remove(); ok(false); }; document.head.appendChild(s);
+  const s = document.createElement('script'); s.src = '../settei.js?v=2'; s.onload = () => ok(!!window.SETTEI); s.onerror = () => { s.remove(); ok(false); }; document.head.appendChild(s);
 });
 // 半荘の数を決めない会（taikai.json の jiyu が true。2026-12-23）。考え方はトップページの applyJiyu と同じで、このページは、点数が入った半荘だけを出す（次の半荘は出さない）
 const jiyu = () => !!(CFG && CFG.jiyu === true);

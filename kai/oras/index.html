@@ -963,7 +963,7 @@ async function load() {
   try { c = await getJson('../' + CONF + 'taikai.json'); }
   catch (e) { setup('この会（' + G + '）の大会設定（taikai.json）を読めませんでした。少し待ってから開き直してください。'); return; }
   if (!c || !KAI_RE.test(String(c.kai || '')) || (c.mode !== 3 && c.mode !== 4) || !Number.isInteger(c.start) || !Number.isInteger(c.return) || !c.uma || typeof c.uma !== 'object') { setup('大会設定（taikai.json）の書き方が違います。'); return; }
-  if (c.settei === true && !window.SETTEI && !await new Promise(ok => { const s = document.createElement('script'); s.src = '../settei.js?v=1'; s.onload = () => ok(!!window.SETTEI); s.onerror = () => ok(false); document.head.appendChild(s); })) { setup('点数の計算の部品（settei.js）を読めませんでした。少し待ってから、開き直してください。'); return; }
+  if (c.settei === true && !window.SETTEI && !await new Promise(ok => { const s = document.createElement('script'); s.src = '../settei.js?v=2'; s.onload = () => ok(!!window.SETTEI); s.onerror = () => ok(false); document.head.appendChild(s); })) { setup('点数の計算の部品（settei.js）を読めませんでした。少し待ってから、開き直してください。'); return; }
   CFG = c; MODE = c.mode; OKA = (c.return - c.start) * c.mode / 100; START = c.settei === true ? null : c.start;
   API = String(c.api || '').trim();
   PRELIM = Array.from({ length: Number(c.prelim) || 0 }, (_, i) => String(i + 1));

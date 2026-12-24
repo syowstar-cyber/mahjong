@@ -397,7 +397,9 @@ body:has(#settei form) .top{display:none}
         i.addEventListener('focus', () => { if (i.dataset.auto) i.select(); });
         i.addEventListener('blur', calc);
         i.addEventListener('wheel', () => { if (document.activeElement === i) i.blur(); }, { passive: true });
-        i.parentElement.querySelector('.sign').addEventListener('click', () => {
+        const g = i.parentElement.querySelector('.sign');
+        g.addEventListener('mousedown', e => e.preventDefault());   // 押しても欄から抜けない（抜けると自動の数が入り、もう一度押しての取り消しが効かない）
+        g.addEventListener('click', () => {
           i.focus(); dirty = true;
           if (i.dataset.auto) { i.value = ''; i.dataset.typed = '1'; delete i.dataset.auto; delete i.dataset.neg; }   // 空けた欄に自動の数が入った後でも、「次に打つ数をマイナスにする」にする
           if (i.value.trim() === '') { if (i.dataset.neg) delete i.dataset.neg; else i.dataset.neg = '1'; }
