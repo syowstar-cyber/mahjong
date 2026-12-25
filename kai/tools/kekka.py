@@ -361,6 +361,8 @@ def build(cfg, kumi, data):
                      + f"・ハコ下{'あり' if v['hako'] else 'なし'}・罰符 " + (f"{v['bap']}pt（{'飛ばした人' if v['bapw'] else '1位'}がもらう）" if v["bap"] else "なし") + "・差しウマ " + ("、".join(f"{dn(a)}と{dn(b)} {w}pt" for a, b, w in settei_pairs(cfg, v)) or "なし") + "。")
         L.append("- チップ: " + (f"1人{chip['start']}枚から・1枚 {chip['rate'] / 10:.1f}pt。" + ("数えた枚数は " + "・".join(f"{dn(f'P{i}')} {e}枚" for i, e in enumerate(chip["end"], 1)) if chip["end"] else "枚数がまだ入っていない（合計に足していない）") if chip["on"] else "なし") + "。")
         L.append("- 端数: " + ("そのまま", "半荘ごとに五捨六入（差は1位で合わせる）", "最後に五捨六入（" + ("差は1位で合わせる。順位は、丸める前の合計で決めた" if any(hs.values()) else "端数が出なかったか、まだ完了していない") + "）")[hasu] + "。")
+    if cfg.get("heya"):
+        L.append(heya_shounin(cfg, data, dn))
     if out_last:
         L.append(f"- 途中で抜けた人: {'・'.join(dn(p) for p in out_last)}。")
     if jiyu:
@@ -416,6 +418,31 @@ def heya_conf(cfg, k):
         raise SystemExit("--k の形が違う（結果のページの URL の k= の後。例 20261226-41305bk）")
     n = int(m[4])
     return {**cfg, **(cfg["sanma"] if n == 3 else {}), "kai": f"{cfg['heya']}-{k}", "mode": n, "players": n, "date": f"{m[1]}-{m[2]}-{m[3]}"}
+
+
+def heya_mark(M, data):
+    """名前・点数の設定・全部の半荘の点棒から作る目印（heya.js の mark と同じ。FNV-1a の32ビットを、UTF-16 の1単位ずつ。36進の7けた）"""
+    R, rounds = data.get("roster") or {}, data.get("rounds") or {}
+    L = [R.get(f"P{i}") or "" for i in range(1, M + 1)] + [f"{k} {R[k]}" for k in sorted(R) if re.fullmatch(r"P(?!92|93|99)[1-9]\d", k)]
+    L += [f"{r} {t} {','.join(v['p'])} {','.join(map(str, v['raw']))}" for r in sorted((r for r in rounds if r.isdigit()), key=int) for t, v in sorted(rounds[r].items())]
+    h, b, s = 2166136261, "\n".join(L).encode("utf-16-le"), ""
+    for i in range(0, len(b), 2):
+        h = (h ^ int.from_bytes(b[i:i + 2], "little")) * 16777619 & 0xFFFFFFFF
+    for _ in range(7):
+        h, r = divmod(h, 36)
+        s = "0123456789abcdefghijklmnopqrstuvwxyz"[r] + s
+    return s
+
+
+def heya_shounin(cfg, data, dn):
+    """だれが点数を承認したかの行。名簿の P5〜P8 が、P1〜P4 の人の「1,目印,月日時分」。目印がいまの中身と違えば数えない（承認の後に直した）"""
+    R, M, x = data.get("roster") or {}, cfg["mode"], heya_mark(cfg["mode"], data)
+    if any(str(i) not in map(str, data.get("locked") or []) for i in range(1, cfg["prelim"] + 1)):
+        return "- 承認: まだ完了していない。"
+    at = {f"P{i}": re.fullmatch(rf"1,{x},(\d\d)(\d\d)(\d\d)(\d\d)", R.get(f"P{i + 4}") or "") for i in range(1, M + 1)}
+    done = "・".join(f"{dn(p)} {int(m[1])}月{int(m[2])}日 {m[3]}:{m[4]}" for p, m in at.items() if m)
+    left = "・".join(dn(p) for p, m in at.items() if not m)
+    return f"- 承認: まだの人 {left}（正式な記録ではない）。" + (f"承認した人 {done}。" if done else "") if left else f"- 承認: {M}人全員（{done}）。正式な記録。"
 
 
 def heya_list(cfg):
