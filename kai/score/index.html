@@ -533,7 +533,7 @@ let SHASHIN = false;
 function loadShashin() {
   if (SHASHIN || CFG.shashin !== true) return;
   SHASHIN = true;
-  const s = document.createElement('script'); s.src = 'shashin.js?v=3'; s.onerror = () => { SHASHIN = false; s.remove(); }; document.head.appendChild(s);
+  const s = document.createElement('script'); s.src = 'shashin.js?v=4'; s.onerror = () => { SHASHIN = false; s.remove(); }; document.head.appendChild(s);
 }
 // 大会設定・組み合わせ・確定（受け口の確定も）の形が変わったときだけ、半荘の選択肢や表の見出しを作り直す。入力中は作り直さない（次の読み込みでもう一度比べる）
 function reshape() {
@@ -555,7 +555,7 @@ const needPart = (src, name) => PARTS[name] || (PARTS[name] = new Promise(ok => 
 }));
 const needSettei = c => c.settei !== true ? Promise.resolve(true) : needPart('../settei.js?v=6', 'SETTEI');
 // 記録ごとに回を分ける会（taikai.json の heya。2026-12-24 Halu雀）だけ、その部品（heya.js）も読み込む。4ページとも同じ
-const needHeya = async () => (await Promise.all([needPart('../settei.js?v=6', 'SETTEI'), needPart('../heya.js?v=6', 'HEYA')])).every(Boolean);
+const needHeya = async () => (await Promise.all([needPart('../settei.js?v=6', 'SETTEI'), needPart('../heya.js?v=7', 'HEYA')])).every(Boolean);
 const bare = () => document.documentElement.classList.remove('mada');
 // 返し以上の人数で順位点が変わるとき（uma が表）は、その人数の行を使う。表にない人数は "1" の行。c＝その半荘に使う数字（cfgAt）
 function umaFor(raws, c) {
@@ -995,7 +995,7 @@ let FORM_REC = null;
 let TOBA = null;
 const tobaBox = () => TOBA || (TOBA = SETTEI.tobaBox($('qsend'), { cfg: () => CFG, roster: () => ROSTER, round: () => qround.value, rec: () => FORM_REC, touch: () => { EDITING = true; } }));
 // 欄に何も打っていないか（押しただけの欄は、読み直しで次の半荘へ進めてよい）
-const untouched = () => !document.querySelector('#qrem[data-on],#tobabox[data-on]') && ![...document.querySelectorAll('#seats input')].some(i => i.dataset.typed || i.dataset.neg || i === document.activeElement);
+const untouched = () => !document.querySelector('#qrem[data-on],#tobabox[data-on],#shashin[data-on]') && ![...document.querySelectorAll('#seats input')].some(i => i.dataset.typed || i.dataset.neg || i === document.activeElement);
 // 送信・取り消しのボタンの文と、欄の上の帯。1卓だけの会は「この卓」と呼ばず、どの半荘かを書く
 function seatLabels() {
   const r = qround.value, t = qtable.value, rec = FORM_REC, one = solo() && !!r, N = r && t ? seatsOf(r, t) : MODE, done = $('qdone');
@@ -1412,6 +1412,7 @@ function render(d) {
   // チップの枚数の欄（チップありのときだけ出る。settei.js の chipBox）
   if (stOn()) { if (!CHIPBOX) CHIPBOX = SETTEI.chipBox($('rulebox'), { cfg: () => CFG, roster: () => ROSTER, closed: () => PRELIM.concat(FINALS).every(isLocked), data: x => render(x) }); CHIPBOX.show(); }
   if (CFG && CFG.heya && d) HEYA.score(DATA);   // 完了のボタンと、QR・名前を直す欄
+  $('seats').dispatchEvent(new Event('names'));   // 写真の名前を選んでいる途中なら、直された名前で出し直す（shashin.js）
 }
 let CHIPBOX = null;
 function renderFinalMembers() {

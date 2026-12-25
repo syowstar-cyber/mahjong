@@ -85,6 +85,8 @@ window.HEYA = (() => {
     if (!k && (q !== x.p || R[q] !== x.n)) meSet({ p: q, n: R[q] });
     return q;
   }
+  // 点数入力の「写真で入れる」（score/shashin.js）に渡す、この端末の人。'P1'〜'P4'。まだ聞いていない・見るだけの人なら ''
+  const me = d => mine(d, info(K).mode).replace('P0', '');
   // この端末の人を決める・選び直す
   function meNew(d, m, p) {
     const was = mine(d, m);
@@ -573,7 +575,7 @@ window.HEYA = (() => {
   function inPut(d) {
     const p = mine(d, CFG.mode), w = INN.querySelector('.hy-whs');
     memPut(INN, CFG, d);
-    if (PICK) whoPut(w, CFG, d, () => { PICK = false; inPut(DATA); }); else w.innerHTML = w.dataset.v = '';
+    if (PICK) whoPut(w, CFG, d, () => { PICK = false; inPut(DATA); $('seats').dispatchEvent(new Event('names')); }); else w.innerHTML = w.dataset.v = '';
     INN.querySelector('.hy-re').innerHTML = PICK ? 'やめる' : reT(p);
     hi(CFG, d).then(y => { if (y) inPut(DATA); });
   }
@@ -778,5 +780,5 @@ html .hy-d.hy-d>summary{min-height:52px;margin:0;padding:8px 12px;font-size:1.06
 .hy-st{margin:0;padding:12px 14px;border:2px solid var(--accent);border-radius:10px;background:var(--card);font-size:1.0625rem;font-weight:700;line-height:1.5;word-break:keep-all;overflow-wrap:anywhere}
 @media (max-width:319px){#hy-seal .hy-2{gap:0}.hy-box{padding:12px 10px}.hy-fix{margin:0 -10px;padding:14px 10px 10px}.hy-2{grid-template-columns:1fr;gap:0}html .hy-seg label{font-size:1.0625rem;gap:4px}}` }));
 
-  return { K, conf, doc, top, leave, still, score, kekka };
+  return { K, conf, doc, top, leave, still, score, kekka, me };
 })();

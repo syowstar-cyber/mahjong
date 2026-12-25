@@ -261,6 +261,7 @@
   }
   // 写真（canvas）を読む。返すのは {ok, left, top, right, self（百点単位）, how, H, …}。見つからなければ {ok:false, why}（none 見つからない・unclear 数字がはっきりしない・cut 端が切れている）
   // how: 'ok' 合計も合う・'fixed' 合計に合わせて直した・'stick' リーチ棒の分だけ足りない（sticks 本）・'sum' 合計が合わない
+  // turn: 写真の中での表示の傾き（度）。0＝まっすぐ、±90＝横向き、180＝逆さ
   function read(canvas, opt) {
     const total = (opt && opt.total) || 1000, W = canvas.width, HH = canvas.height, k = Math.min(1, 1200 / Math.max(W, HH));
     const sm = document.createElement('canvas'); sm.width = Math.round(W * k); sm.height = Math.round(HH * k);
@@ -280,7 +281,8 @@
     if (!best) return { ok: false, why: 'none' };
     const { d, H, g } = best, cut = best.fit > 0.8 && CELLS.some(c => [[0, 0], [1, 0], [0, 1], [1, 1]].some(([u, v]) => { const [x, y] = app(H, ...pt(c, u, v)); return x < 0 || y < 0 || x > W || y > HH; }));
     if (d.cost > 9 || (cut && d.how !== 'ok')) return { ok: false, why: cut ? 'cut' : 'unclear', cost: d.cost, H0: H, g };
-    return { ok: true, left: d.v[0], top: d.v[1], right: d.v[2], self: d.v[3], sum: d.sum, how: d.how, sticks: d.sticks || 0, cost: d.cost, gap: d.gap, more: d.more, alt: d.alt || null, first: d.first || null, H, g, fit: best.fit };
+    const [x0, y0] = app(H, 494, 690), [x1, y1] = app(H, 694, 690), turn = Math.round(Math.atan2(y1 - y0, x1 - x0) * 180 / Math.PI);
+    return { ok: true, left: d.v[0], top: d.v[1], right: d.v[2], self: d.v[3], sum: d.sum, how: d.how, sticks: d.sticks || 0, cost: d.cost, gap: d.gap, more: d.more, alt: d.alt || null, first: d.first || null, H, g, fit: best.fit, turn };
   }
 
   // 読んだ所を、正面から見た形に直した小さな絵にする（人が見比べる用）
