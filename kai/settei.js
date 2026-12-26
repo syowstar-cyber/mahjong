@@ -332,7 +332,7 @@ html table.uk.uk tr{display:flex;flex-wrap:wrap}html table.uk.uk :is(th,td):is(t
 
   // ---- ルールのページの一番上の欄 ----
   // el＝入れ物（section）、c＝大会設定、onData(受け口の中身 か null)＝読めた・変わったときに呼ぶ（ページの数字を出し直す）。
-  // go＝始めるときの形（heya.js）。{ d: 受け口の中身, done(受け口の中身) }。はじめから入力の欄を出し、「このルールで始める」で書いて done を呼ぶ
+  // go＝始めるときの形（heya.js）。{ d: 受け口の中身, done(受け口の中身, 先に決まっていたか) }。はじめから入力の欄を出し、「このルールで始める」で書いて done を呼ぶ
   function box(el, c, onData, go) {
     const n = c.mode, half = Math.floor(n / 2), PS = pairs(n);
     let D = null, ST = 'wait', KEY = '', OPEN = false, AT = 0;   // D＝受け口の中身、KEY＝入力の欄を出したときの中身の目印、AT＝読んだ時刻
@@ -469,7 +469,7 @@ html table.uk.uk tr{display:flex;flex-wrap:wrap}html table.uk.uk :is(th,td):is(t
       busy(true); say('始めています…', true);
       const d = await get(c);
       if (!d) { busy(false); say(NG, false); return; }
-      if (begun(d) || !(d.roster || {}).P1) { go.done(d); return; }   // ほかの端末が先に始めたか、記録をやめた
+      if (begun(d) || !(d.roster || {}).P1) { go.done(d, true); return; }   // ほかの端末が先に始めたか、記録をやめた
       const t = jst(), names = { [TOKI]: t, [HAJI]: t, [CHIP]: chipVal(f.chip), [HASU]: String(f.hasu) };
       four(names, 1, f);
       const j = await put(c, names);
@@ -482,7 +482,7 @@ html table.uk.uk tr{display:flex;flex-wrap:wrap}html table.uk.uk :is(th,td):is(t
       busy(true); say('確かめています…', true);
       const d = await get(c);
       if (!d) { busy(false); say(NG, false); return; }
-      if (closed(c, d)) { D = d; onData(D); view(); return; }   // 開いている間に確定した
+      if (closed(c, d)) { D = d; onData(D); view(); say('点数が確定しているので、保存していません。', false); return; }   // 開いている間に確定した
       // 欄を開いている間に、ほかの端末から点数か設定が入ったら、打った中身は残して出し直す（「次の◯半荘目」がずれないように）
       if (key(d) !== KEY) { D = d; onData(D); form(f); say('開いている間に、ほかの端末から点数か設定が入りました。内容を確かめて、もう一度押してください。', false); return; }
       D = d;
@@ -566,7 +566,7 @@ html table.uk.uk tr{display:flex;flex-wrap:wrap}html table.uk.uk :is(th,td):is(t
   }
 
   // ---- 点数入力ページの、チップの枚数の欄（チップありのときだけ出す。全部の半荘が確定したら出さない） ----
-  // o.cfg()・o.roster()＝いまの大会設定と名簿、o.closed()＝全部の半荘が確定したか、o.data(受け口の中身)＝変わったときに呼ぶ（ページを出し直す）。返す show() を、ページを出し直すたびに呼ぶ
+  // o.cfg()・o.roster()＝いまの大会設定と名簿、o.closed()＝全部の半荘が確定したか、o.data(受け口の中身, 確定していて、しなかった事)＝変わったときに呼ぶ（ページを出し直す）。返す show() を、ページを出し直すたびに呼ぶ
   function chipBox(before, o) {
     const el = document.createElement('details'); el.id = 'chipbox'; el.className = 'card'; el.hidden = true;
     before.before(el);
@@ -631,7 +631,7 @@ html table.uk.uk tr{display:flex;flex-wrap:wrap}html table.uk.uk :is(th,td):is(t
       const d = await get(c);
       if (!d) { lock(false); return say(NG, false); }
       const w = chip(c, d.roster), nmv = e => e.map((x, i) => nm(d.roster, i) + ' ' + x + '枚').join('\n');
-      if (closed(c, d)) return back(d, '', false);   // 打っている間に確定した（欄は消える）
+      if (closed(c, d)) return o.data(d, 'チップの枚数は、送っていません。');   // 打っている間に確定した（欄は消える）
       if (!w.on || w.start !== k.start || w.rate !== k.rate) return back(d, 'ほかの端末から、チップの設定が変わりました。確かめて、もう一度入れてください。', false);
       if (w.end && String(w.end) !== String(v) && !confirm('チップの枚数は、もう入っています。上書きしますか？\n' + nmv(w.end))) { lock(false); return say('送るのをやめました。', false); }
       const j = await put(c, { [KAZU]: v.join(',') });
@@ -641,7 +641,12 @@ html table.uk.uk tr{display:flex;flex-wrap:wrap}html table.uk.uk :is(th,td):is(t
     async function clear() {
       if (!confirm('チップの枚数を取り消しますか？')) return;
       lock(true);
-      const j = await put(o.cfg(), { [KAZU]: '' });
+      // 出していた枚数のままのときだけ取り消す（ほかの端末で直した後か、確定した後のことがある）
+      const c = o.cfg(), was = String(chip(c, o.roster()).end), d = await get(c);
+      if (!d) { lock(false); return say(NG, false); }
+      if (closed(c, d)) return o.data(d, 'チップの枚数は、取り消していません。');
+      if (String(chip(c, d.roster).end) !== was) return back(d, 'ほかの端末から、チップの枚数が変わっていました。確かめて、もう一度押してください。', false);
+      const j = await put(c, { [KAZU]: '' });
       if (!j || !j.ok || !j.data) { lock(false); return say((j && ERR[j.error]) || NG, false); }
       back(j.data, 'チップの枚数を取り消しました。', true);
     }

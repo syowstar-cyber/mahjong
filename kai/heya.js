@@ -20,12 +20,12 @@ window.HEYA = (() => {
   const info = k => { const m = K_RE.exec(k); return { mode: Number(m[4]), date: m[1] + '-' + m[2] + '-' + m[3], md: Number(m[2]) + '月' + Number(m[3]) + '日', w: '日月火水木金土'[new Date(+m[1], m[2] - 1, +m[3]).getDay()], time: m[5] + ':' + m[6] }; };
   const today = () => SETTEI.jst().slice(0, 10), ago = k => Math.round((Date.parse(today()) - Date.parse(info(k).date)) / 864e5);   // 何日前の記録か
   const url = (p, k) => BASE + p + '?g=' + encodeURIComponent(G) + (k ? '&k=' + k : '');
-  const okuru = () => url('', K) + '&openExternalBrowser=1';   // 人に渡す URL（QR・「URLを送る」・「この結果を送る」）。LINE で開いても、Safari や Chrome で開く（kai/README.md の「ホーム画面のアプリ」）
+  const okuru = () => url('', K) + '&openExternalBrowser=1';   // 人に渡す URL（QR・「URLを送る」）。LINE で開いても、Safari や Chrome で開く（kai/README.md の「ホーム画面のアプリ」）
   const docUrl = f => BASE + 'g/' + G + '/' + f + (info(K).mode === 3 ? '' : '4') + '.html?k=' + K;   // この記録のルール（rule）・早見表（tensu）
   // ほかのページへ移る。移る間に、違う画面を一瞬出さない（8秒たっても移れなければ、また出す）
   const go = u => { const s = document.body.style; s.visibility = 'hidden'; setTimeout(() => { s.visibility = ''; }, 8000); location.replace(u); };
   let C = null;   // 大会設定（taikai.json のまま）
-  let QT = false;   // 記録をやめている間（自動の読み直しで、ほかの画面に変えない）
+  let QT = false;   // 記録をやめている間（読み直しの返事で、ほかの画面に変えない）
 
   // この端末に覚える物。r:<k>＝完了した記録の中身（すぐ出すため）、names＝最近のメンバー、san＝Halu杯に参加した人、reg＝一覧にまだ置けていない記録、me:<k>＝この端末の人
   const mem = (s, p) => ({
@@ -41,6 +41,7 @@ window.HEYA = (() => {
     if (!k) { go(url('')); return null; }
     const i = info(k), t = c.title + ' ' + (i.date === today() ? '本日' : i.md) + 'の結果';
     if (k === K && CUR !== 'top') nav(!!ls.get('r:' + K));
+    if (k === K && CUR === 'score') udScore();
     return Object.assign({}, c, i.mode === 3 ? c.sanma : {}, { kai: c.heya + '-' + k, mode: i.mode, players: i.mode, date: i.date, locked: [], kekka: t });
   }
   // 会のルールと早見表のページが、大会設定を読んだら呼ぶ。記録の大会設定を返す（記録のない URL なら、その人数のはじめの設定）。人数の違う記録なら、合うページへ移って null
@@ -55,6 +56,49 @@ window.HEYA = (() => {
   // nai＝名前がない（やめた・URL が違う）、mae＝ルールを決める前、naka＝点数を入れている、owari＝完了した（受け口の locked だけで見る。result が入れる c.locked は見ない）
   const state = (c, d) => !(d.roster || {}).P1 ? 'nai' : SETTEI.closed({ prelim: c.prelim }, d) && SETTEI.done(d).length ? 'owari' : SETTEI.begun(d) ? 'naka' : 'mae';
   const keep = (k, c, d) => ls.set('r:' + k, state(c, d) === 'owari' ? d : null);
+
+  // ---- 読み直し ----
+  // 自動では読み直さない（主催 2026-12-27「ハル雀の自動更新は停止。新たに開いたときに読み込むかボタンで更新にして節約できるか？」。受け口の読み書きは1日の回数に上限がある＝gas/README.md）。
+  // 読むのは、ページを開いたとき・ほかの画面から戻ったとき（前に読んでから10秒たっていれば）・「最新に更新」を押したときと、書く前。画面が古いまま押されるので、書く前には必ず読み直して確かめる。
+  // RF＝いまの画面の読み直し方（null＝読み直さない画面。正式な記録など）、RP＝読んでいる間、RT＝最後に読んだ時刻（ミリ秒）、AT＝その時刻（画面に出す）、MISS＝最後は読めなかった、RN＝読めた回数
+  let RF = null, RP = null, RT = 0, AT = '', MISS = false, RN = 0;
+  const SEEN = new WeakSet();
+  const udB = '<button type="button" class="hy-b hy-ud">最新に更新<small></small></button>', udM = '<p class="hy-udm" role="status"></p>';
+  function udPut() {
+    document.querySelectorAll('.hy-ud').forEach(b => { b.disabled = !!RP; b.querySelector('small').textContent = RP ? '読み込み中…' : AT && AT + ' 現在'; });
+    document.querySelectorAll('.hy-udm').forEach(m => { m.textContent = MISS ? '読み込めませんでした（通信）。少し待ってから、「最新に更新」を押してください。' : ''; });
+  }
+  // 受け口の中身を読めた（書いた後の返事も同じ）。同じ中身を出し直しただけなら、時刻は変えない
+  function seen(d) { if (!d || SEEN.has(d)) return; SEEN.add(d); RN++; RT = Date.now(); AT = SETTEI.jst().slice(11); MISS = false; udPut(); }
+  function miss() { MISS = true; udPut(); }
+  function yomu() {
+    if (!RF) return Promise.resolve();
+    if (!RP) RP = (async () => { const n = RN; RT = Date.now(); MISS = false; try { await RF(); } catch (e) {} RP = null; if (RN === n) MISS = true; udPut(); })();
+    udPut();
+    return RP;
+  }
+  // 受け口を読んで、f に渡す。読んでいる間にこの端末から書いたときは、書いた後の返事の方が新しいので渡さない
+  async function get1(c, f) { const q = SQ, d = await SETTEI.get(c); if (d && (W || q !== SQ)) RN++; else if (d) f(d); }
+  const modoru = () => { if (!document.hidden && Date.now() - RT >= 10000) yomu(); };
+  document.addEventListener('visibilitychange', modoru);
+  addEventListener('pageshow', e => { if (e.persisted) modoru(); });   // ブラウザの「戻る」で戻ったとき
+  document.addEventListener('click', e => { if (e.target.closest && e.target.closest('.hy-ud')) yomu(); });
+  // 点数入力の2つの見出し（点数の報告・集計）の右に置く。ページに元からあるボタンと時刻は隠す
+  function udScore() {
+    if (RF) return;
+    RF = () => load();
+    ['h2entry', 'h2sum'].forEach(id => { const h = $(id), w = document.createElement('div'); w.className = 'hy-hr'; h.before(w); w.innerHTML = udB; w.prepend(h); w.insertAdjacentHTML('afterend', udM); });
+    $('reload').closest('.tools').style.display = 'none';
+    udPut();
+  }
+  // 書く前に読み直したら、ほかの端末で、もう完了していたか、やめていたとき。知らせて、その画面へ移って true。t＝この端末では、しなかった事
+  function sumi(c, d, t) {
+    const st = state(c, d);
+    if (st !== 'owari' && st !== 'nai') return false;
+    alert('この記録は、ほかの端末で、もう' + (st === 'owari' ? '完了しています' : 'やめています') + '。\n' + t);
+    go(url('', K));
+    return true;
+  }
 
   // ---- この端末の人と、点数の承認 ----
   // 受け口の名簿の P5〜P8 に、P1〜P4 の人の分を1つずつ置く（1人1つなので、同時に押しても、ほかの人の分を消さない）。「1」＝入室した、「1,<目印>,<月日時分>」＝その目印の中身を承認した。
@@ -94,35 +138,38 @@ window.HEYA = (() => {
     if (was && was !== 'P0') OLD = { q: seat(was), v: meGet().v };
     meSet({ p, n: p === 'P0' ? '' : nmOf(d, p) });
   }
-  // 名簿へ書く。書けたら受け口の中身、だめなら null。W・SQ＝見張り（watch）が、書く前の古い返事で画面を戻さないための印
+  // 名簿へ書く。書けたら受け口の中身、だめなら null。W・SQ＝読み直し（get1）が、書く前の古い返事で画面を戻さないための印
   let W = 0, SQ = 0;
   async function put(c, names) { W++; const j = await SETTEI.post(c, { action: 'roster', names }); W--; SQ++; return good(j) ? j.data : null; }
-  // 入室したことを、受け口に残す（まだなら）。画面は待たせない。書けなければ、次に読んだときにやり直す。書けたら d にも入れて true。
+  // 入室したことを、受け口に残す（まだなら）。画面は待たせない。書けなければ、次に読んだときにやり直す。書けたら受け口の中身（呼んだ所で、その中身に出し直す）。
   // 選び直したときは、前の人の分（入室と、この端末でした承認）を外す。本人も入っていれば、その人の端末が付け直す
   let HI = false;
   async function hi(c, d) {
     const R = d.roster || {}, p = mine(d, c.mode), o = OLD, w = {};
     if (o && R[o.q] && (R[o.q] === '1' || R[o.q] === o.v)) w[o.q] = '';
     if (p && p !== 'P0' && !R[seat(p)] && state(c, d) !== 'owari') w[seat(p)] = '1';
-    if (HI || !Object.keys(w).length) return false;
+    if (HI || !Object.keys(w).length) return null;
     HI = true;
     const x = await put(c, w);
     HI = false;
-    if (!x) return false;
-    if (OLD === o) OLD = null;
-    Object.keys(w).forEach(q => { if (w[q]) R[q] = w[q]; else delete R[q]; });
-    return true;
+    if (x && OLD === o) OLD = null;
+    return x;
   }
-  // 名前のボタンを el に出す（入室のとき・選び直すとき）。押して決まったら done を呼ぶ。もう入っている人の名前なら、本人かを確かめる。lab＝名前の右に出す字
+  // 名前のボタンを el に出す（入室のとき・選び直すとき）。押したら受け口を読み直し、もう入っている人の名前なら、本人かを確かめる。決まったら、読み直した中身で done を呼ぶ（同じ名前なら null）。lab＝名前の右に出す字
   function whoPut(el, c, d, done, lab) {
     const m = c.mode, on = mine(d, m), R = d.roster || {};
-    const h = '<div class="hy-who">' + ps(m).map(p => '<button type="button" data-p="' + p + '" aria-pressed="' + (p === on) + '"><span>' + esc(nmOf(d, p)) + '</span><small>' + (p === on ? 'あなた' : lab ? lab(p) : R[seat(p)] ? '入室済み' : '') + '</small></button>').join('') + '</div>';
+    const h = '<div class="hy-who">' + ps(m).map(p => '<button type="button" data-p="' + p + '" aria-pressed="' + (p === on) + '"><span>' + esc(nmOf(d, p)) + '</span><small>' + (p === on ? 'あなた' : lab ? lab(d, p) : R[seat(p)] ? '入室済み' : '') + '</small></button>').join('') + '</div><p class="hy-msg" role="status"></p>';
     if (el.dataset.v === h) return;
     el.dataset.v = h; el.innerHTML = h;
-    el.querySelectorAll('button').forEach(b => b.addEventListener('click', () => {
-      const p = b.dataset.p, n = nmOf(d, p) + 'さん';
-      if (p !== mine(d, m) && R[seat(p)] && !confirm(n + 'は、もう入室しています。\n' + n + '本人ですか？')) return;
-      meNew(d, m, p); done();
+    el.querySelectorAll('button').forEach(b => b.addEventListener('click', async () => {
+      const p = b.dataset.p;
+      if (p === mine(d, m)) { done(null); return; }
+      busy(el, true); say(el, '確かめています…', true);
+      const x = await SETTEI.get(c), n = nmOf(x || d, p) + 'さん';
+      busy(el, false); say(el, x ? '' : NG, false);
+      if (!x) return;
+      if ((x.roster || {})[seat(p)] && !confirm(n + 'は、もう入室しています。\n' + n + '本人ですか？')) { whoPut(el, c, x, done, lab); return; }
+      meNew(x, m, p); done(x);
     }));
   }
   // 名前と入室の印だけを出し直す（el＝トップのページか、点数入力のページの欄。QR は作り直さない）
@@ -136,7 +183,7 @@ window.HEYA = (() => {
   function leave(c, d) {
     if (QT) return true;
     const st = state(c, d);
-    keep(K, c, d);
+    seen(d); keep(K, c, d);
     if (st === 'nai' || st === 'mae' || (st === 'owari' && CUR === 'score')) { go(url('', K)); return true; }
     nav(st === 'owari');
     return false;
@@ -266,33 +313,19 @@ window.HEYA = (() => {
   function enter(rc, d, late) {
     if (QT) return null;
     const st = d ? state(rc, d) : 'ng';
+    seen(d);
     if (st === 'owari') { if (late || (VIEW && VIEW !== 'yomi')) { go(url('', K)); return null; } return result(rc, d); }
     if (st === 'mae' || st === 'naka') {
       const p = mine(d, rc.mode), first = VIEW === 'yomi' || VIEW === 'ng';
-      LAST = d;
+      LAST = d; RF = () => get1(rc, x => enter(rc, x, true));
       if (st === 'naka' && p && VIEW !== 'who') { go(url('score/', K)); return null; }   // どなたかを聞いている間は、点数入力へ移らない
       if (first) view(rc, !p ? 'who' : location.hash === '#qr' ? 'qr' : 'wait'); else memTop(rc);
-      watch(rc, x => enter(rc, x, true));
       return null;
     }
-    if (st === 'ng' && VIEW !== 'yomi' && VIEW !== 'ng') return null;   // 待っている間の一時的な失敗は、出さない
-    VIEW = st; head('');
+    VIEW = st; head(''); RF = st === 'ng' ? () => get1(rc, x => enter(rc, x, true)) : null;
     box().innerHTML = '<div class="hy-box"><p class="hy-p">' + (st === 'ng' ? '記録を読めませんでした（通信）。' : 'この記録は見つかりません。やめた記録か、URLが違います。') + '</p>' + (st === 'ng' ? '<button type="button" class="hy-go">もう一度読む</button>' : '') + '<a class="hy-b" href="' + esc(url('')) + '">' + esc(C.title) + 'のトップへ</a></div>';
     if (st === 'ng') BOX.querySelector('.hy-go').addEventListener('click', () => { VIEW = 'yomi'; box().innerHTML = ''; $('sub').textContent = '読み込み中…'; SETTEI.get(rc).then(x => enter(rc, x, true)); });
     return null;
-  }
-  // ほかの端末で変わった所を、画面に出ている間だけ見に行き、f に渡す（入室・ルール・承認）。はじめの10分は5秒ごと、後は30秒ごと
-  let WT = 0, T0 = 0, RD = false;
-  function watch(rc, f) {
-    if (WT) return;
-    T0 = Date.now(); let last = T0;
-    WT = setInterval(async () => {
-      if (document.hidden || RD || Date.now() - last < (Date.now() - T0 < 600e3 ? 5000 : 30000)) return;
-      RD = true; last = Date.now();
-      const q = SQ, d = await SETTEI.get(rc);
-      RD = false; last = Date.now();
-      if (d && WT && !W && q === SQ) f(d);
-    }, 1000);
   }
   const reT = p => p && p !== 'P0' ? '自分を<wbr>選び直す' : '自分の名前を<wbr>選ぶ';
   const seeB = '<button type="button" class="hy-b hy-see">メンバーではない<wbr>（見るだけ）</button>';
@@ -311,49 +344,61 @@ window.HEYA = (() => {
       if (q) on('.hy-back', () => after(rc));
     } else if (v === 'qr') {
       el.innerHTML = '<h2>ほかの' + (m - 1) + '人に、QRを見せる</h2><div class="hy-box"><p class="hy-p">スマホのカメラで読むと、この記録に入れます。</p>' + qrHtml + '</div>'
-        + '<button type="button" class="hy-go">ルールの設定へ<wbr>進む</button><h2>メンバー<span class="hy-cnt"></span></h2><div class="hy-box">' + mem1 + '<div class="hy-2"><button type="button" class="hy-b hy-ed">名前を直す</button>' + re + '</div><button type="button" class="hy-b hy-quit">この記録をやめる</button><p class="hy-msg" role="status"></p></div>';
+        + '<button type="button" class="hy-go">ルールの設定へ<wbr>進む</button><div class="hy-hr"><h2>メンバー<span class="hy-cnt"></span></h2>' + udB + '</div>' + udM + '<div class="hy-box">' + mem1 + '<div class="hy-2"><button type="button" class="hy-b hy-ed">名前を直す</button>' + re + '</div><button type="button" class="hy-b hy-quit">この記録をやめる</button><p class="hy-msg" role="status"></p></div>';
       qrPut(el); awake();
       on('.hy-go', () => view(rc, 'rule')); on('.hy-ed', () => view(rc, 'names')); on('.hy-quit', () => quit(rc, el)); on('.hy-re', () => view(rc, 'who'));
     } else if (v === 'wait') {
-      el.innerHTML = '<h2>この記録に入りました<span class="hy-cnt"></span></h2><div class="hy-box">' + mem1 + re + '<p class="hy-p hy-w">ルールが決まるのを待っています。決まると、点数の画面に変わります。</p><button type="button" class="hy-b hy-go2">この端末で<wbr>ルールを決める</button></div>'
+      el.innerHTML = '<h2>この記録に入りました<span class="hy-cnt"></span></h2><div class="hy-box">' + mem1 + re + '<p class="hy-p hy-w">ルールが決まったら、下のボタンを押してください。</p><button type="button" class="hy-go">点数の画面へ<wbr>進む</button><p class="hy-msg" role="status"></p><button type="button" class="hy-b hy-go2">この端末で<wbr>ルールを決める</button></div>'
         + '<details class="hy-d"><summary>ほかの人を入れる（QR）</summary><div>' + qrHtml + '</div></details>';
       on('.hy-go2', () => view(rc, 'rule')); on('.hy-re', () => view(rc, 'who'));
+      on('.hy-go', async () => {
+        busy(el, true); say(el, '確かめています…', true);
+        await yomu();
+        busy(el, false); say(el, MISS ? NG : state(rc, LAST) === 'mae' ? 'まだ、ルールが決まっていません（' + AT + ' 現在）。決まってから、もう一度押してください。' : '', false);
+      });
       el.querySelector('details').addEventListener('toggle', e => qrPut(e.target), { once: true });
     } else if (v === 'rule') {
       el.innerHTML = '<section id="settei" aria-labelledby="settei-h"></section>' + back;
-      SETTEI.box($('settei'), rc, () => {}, { d: LAST, done: d => { VIEW = 'yomi'; enter(rc, d, true); } });
+      SETTEI.box($('settei'), rc, () => {}, { d: LAST, done: (d, saki) => { if (saki && state(rc, d) === 'naka') alert('ほかの端末で、先にルールが決まっていました。\nそのルールで始めます。'); VIEW = 'yomi'; enter(rc, d, true); } });
       on('.hy-back', () => view(rc, HOME1));
     } else {
       el.innerHTML = '<h2>名前を直す</h2><div class="hy-box">' + nmIn(names(LAST, m)) + '<p class="hy-msg" role="alert"></p><button type="button" class="hy-go">この名前にする</button>' + back + '</div>';
-      nmKeys(el);
-      on('.hy-go', async () => { const d = await rename(rc, LAST, el); if (d) { LAST = d; view(rc, HOME1); } });
+      nmKeys(el); el.dataset.n = names(LAST, m).join('\n');
+      on('.hy-go', async () => { const d = await rename(rc, el); if (d) { LAST = d; after(rc); } });
       on('.hy-back', () => view(rc, HOME1));
     }
     memTop(rc);
     scrollTo(0, 0);
   }
-  // どなたかが決まった後の画面。ルールが決まっていれば点数入力へ（入室の印は、点数入力のページが付ける）
+  // どなたかが決まった後と、名前を直した後の画面。ルールが決まっていれば点数入力へ（入室の印は、点数入力のページが付ける）
   function after(rc) {
-    if (state(rc, LAST) === 'naka') go(url('score/', K)); else view(rc, HOME1 || (location.hash === '#qr' ? 'qr' : 'wait'));
+    if (state(rc, LAST) === 'mae') view(rc, HOME1 || (location.hash === '#qr' ? 'qr' : 'wait')); else { VIEW = 'sumi'; enter(rc, LAST, true); }
   }
   // 名前と入室の印を出し直す。この端末の人の入室の印がまだなら、付ける
   function memTop(rc) {
     const w = BOX.querySelector('.hy-whs'), d = LAST;
-    if (w) whoPut(w, rc, d, () => after(rc));
-    memPut(BOX, rc, d);
-    hi(rc, d).then(y => { if (y && LAST === d) memTop(rc); });
+    if (w) whoPut(w, rc, d, x => { if (x) { seen(x); LAST = x; } after(rc); });
+    memPut(BOX, rc, d); udPut();
+    hi(rc, d).then(x => { if (x) enter(rc, x, true); });
   }
-  // 欄の名前を受け口へ書く（d＝いまの中身）。書けたら受け口の中身、だめなら null（知らせは出してある）。
+  // 欄の名前を受け口へ書く（el.dataset.n＝欄を出したときの名前）。書けたら受け口の中身、だめなら null（知らせは出してある）。
   // 名前を替えた人の入室の印は外す（同じ人の字を直しただけなら、その人の端末が、次に読んだときに付け直す）
-  async function rename(rc, d, el) {
-    const v = nmRead(el);
+  async function rename(rc, el) {
+    const v = nmRead(el), nl = d => names(d, rc.mode).join('\n');
     if (!v) return null;
     busy(el, true); say(el, '保存しています…', true);
-    const w = nmPut(v); Object.keys(w).forEach(p => { if (w[p] !== d.roster[p] && d.roster[seat(p)]) w[seat(p)] = ''; });
-    const x = await put(rc, w);
+    const d = await SETTEI.get(rc);
+    if (d && sumi(rc, d, '名前は、直していません。')) return null;
+    if (d && nl(d) !== el.dataset.n) {   // 欄を出した後に、ほかの端末で直されていた
+      el.dataset.n = nl(d); nmEls(el).forEach((i, n) => { i.value = names(d, rc.mode)[n] || ''; });
+      busy(el, false); say(el, 'ほかの端末で、名前が直されていました。いまの名前に出し直したので、確かめてください。', false);
+      return null;
+    }
+    const w = nmPut(v); if (d) Object.keys(w).forEach(p => { if (w[p] !== d.roster[p] && d.roster[seat(p)]) w[seat(p)] = ''; });
+    const x = d && await put(rc, w);
     busy(el, false);
     if (!x) { say(el, NG, false); return null; }
-    pastAdd(v); say(el, '', true);
+    pastAdd(v); say(el, '', true); el.dataset.n = nl(x);
     return x;
   }
   // QRを読んでもらう間は、画面を消さない（できる端末だけ。10分まで）
@@ -367,9 +412,10 @@ window.HEYA = (() => {
     if (!confirm('この記録をやめて、トップに戻ります。' + (s ? '\nほかの人も、この記録を使えなくなります。\n' + (EDITING && !untouched() ? '【注意】まだ送っていない点数があります。\n' : '') : '') + 'よいですか？')) return;
     busy(el, true); say(el, 'やめています…', true);
     const d = await SETTEI.get(rc);
-    if (d && SETTEI.done(d).length) {
+    if (d && state(rc, d) === 'owari' && sumi(rc, d, 'やめていません。')) return;
+    if (d && (SETTEI.done(d).length || (!s && state(rc, d) === 'naka'))) {
       busy(el, false); say(el, '', true);
-      if (!s) enter(rc, d, true);
+      if (!s) { alert('ほかの端末で、もう始まっています。\nやめていません。'); enter(rc, d, true); }
       else { render(d); if (END && !END.hidden) { say(END, 'ほかの端末で点数が入ったので、やめませんでした。', false); END.scrollIntoView({ block: 'center' }); } }
       return;
     }
@@ -392,6 +438,8 @@ window.HEYA = (() => {
         + '<div class="hy-fix"><p class="hy-msg" role="alert"></p><button type="button" class="hy-go">このメンバーで<wbr>確定する</button></div><p class="hy-note">1人が確定します。ほかの人は、次に出るQRで入ります。</p></form><div id="hy-mada"></div><h2>これまでの記録</h2><div id="hy-list"></div>';
       const f = $('hy-new');
       nmKeys(f);
+      // 使い方のページへの入口（大会設定の manual。ロゴの右）
+      if (C.manual) { const h = $('sub').parentNode; h.classList.add('hy-hd'); $('sub').insertAdjacentHTML('beforebegin', '<a class="hy-man" href="' + esc(BASE + 'g/' + G + '/' + C.manual) + '"><span aria-hidden="true">？</span>使い方</a>'); }
       f.addEventListener('click', e => { const b = e.target.closest('.hy-chips button'); if (b) pick(b.textContent); });
       f.addEventListener('submit', e => e.preventDefault());
       f.addEventListener('input', () => { say(f, '', true); marks(); });
@@ -575,19 +623,26 @@ window.HEYA = (() => {
   function inPut(d) {
     const p = mine(d, CFG.mode), w = INN.querySelector('.hy-whs');
     memPut(INN, CFG, d);
-    if (PICK) whoPut(w, CFG, d, () => { PICK = false; inPut(DATA); $('seats').dispatchEvent(new Event('names')); }); else w.innerHTML = w.dataset.v = '';
+    if (PICK) whoPut(w, CFG, d, x => { PICK = false; if (x) render(x); else inPut(DATA); $('seats').dispatchEvent(new Event('names')); }); else w.innerHTML = w.dataset.v = '';
     INN.querySelector('.hy-re').innerHTML = PICK ? 'やめる' : reT(p);
-    hi(CFG, d).then(y => { if (y) inPut(DATA); });
+    hi(CFG, d).then(x => { if (x && !(DATA.updated > x.updated)) render(x); });   // 待つ間に送った点数の返事の方が新しければ、そのまま
   }
   function nmForm() {
     const el = INN.querySelector('#hy-nmb');
     el.innerHTML = '<p class="hy-lab">名前</p>' + nmIn(names(DATA, CFG.mode)) + '<p class="hy-msg" role="status"></p><button type="button" class="hy-b">この名前にする</button>';
-    nmKeys(el);
-    el.querySelector('button').addEventListener('click', async () => { const d = await rename(CFG, DATA, el); if (d) { render(d); say(el, '✓ 名前を直しました。', true); } });
+    nmKeys(el); el.dataset.n = names(DATA, CFG.mode).join('\n');
+    el.querySelector('button').addEventListener('click', async () => { const d = await rename(CFG, el); if (d) { render(d); say(el, '✓ 名前を直しました。', true); } });
   }
   async function finish() {
+    // ほかの端末で入れた半荘があるか、もう完了していることがあるので、読み直した中身で確かめてもらう
+    busy(END, true); say(END, '最新の点数を確かめています…', true);
+    const d = await SETTEI.get(CFG);
+    busy(END, false); say(END, d ? '' : NG, false);
+    if (!d) return;
+    render(d);
+    if (state(CFG, d) !== 'naka' || !SETTEI.done(d).length) return;
     const rk = prelimStats(), w = rk.filter(x => x.rank === 1), k = SETTEI.chip(CFG, ROSTER), n = cols().length;
-    const ask = [n + '半荘で終わりにして、本日の結果を出します。', '・いまの1位 ' + w.map(x => dn(x.p)).join('・') + ' ' + fpt(w[0].total), EDITING && !untouched() ? '【注意】' + $('qround').value + '半荘目に、まだ送っていない点数があります。' : '', k.on && !k.end ? '【注意】チップの枚数が、まだ入っていません。' : '', SETTEI.hasu(ROSTER) === 2 ? '・合計は、五捨六入して出します。' : '', '・次の画面で' + CFG.mode + '人全員が承認すると、正式な記録になります。', '後で、続きに戻すこともできます。よいですか？'].filter(Boolean).join('\n');
+    const ask = [n + '半荘で終わりにして、本日の結果を出します。', '・いまの1位 ' + w.map(x => dn(x.p)).join('・') + ' ' + fpt(w[0].total), EDITING && !untouched() ? '【注意】' + $('qround').value + '半荘目に、まだ送っていない点数があります。' : '', k.on && !k.end ? '【注意】チップの枚数が、まだ入っていません。' : '', SETTEI.hasu(ROSTER) === 2 ? '・合計は、五捨六入して出します。' : '', '・次の画面で' + CFG.mode + '人全員が承認すると、正式な記録になります。', '全員が承認するまでは、続きに戻せます。よいですか？'].filter(Boolean).join('\n');
     if (!confirm(ask)) return;
     busy(END, true); say(END, '結果を出しています…', true);
     const j = await SETTEI.post(CFG, { action: 'lock', rounds: seq(CFG.prelim).map(i => String(i + 1)), on: true });
@@ -598,7 +653,8 @@ window.HEYA = (() => {
   }
 
   // ---- 結果のページに足す欄（index.html の render のたびに呼ぶ） ----
-  // SEAL＝点数の承認（最終順位のすぐ下）、BAR＝自分の承認のボタン（画面の下に出しておく）、FIN＝結果を送る・直す・消す
+  // SEAL＝点数の承認（最終順位のすぐ下）、BAR＝自分の承認のボタン（画面の下に出しておく）、FIN＝直す・消す（全員が承認するまで）。
+  // 正式な記録には、直すボタンも消すボタンも出さない（主催 2026-12-27「削除修正は４人が承認しているのでそのボタンはいらない」）。結果を送るボタンは置かない（同「ページを送られたら不特定多数が使ってパンクする場合がある」）
   let SEAL = null, BAR = null, FIN = null;
   function kekka(c, d) {
     keep(K, c, d);
@@ -606,19 +662,16 @@ window.HEYA = (() => {
       SEAL = document.createElement('section'); SEAL.id = 'hy-seal'; SEAL.className = 'hy-box';
       BAR = document.createElement('div'); BAR.id = 'hy-bar'; BAR.hidden = true;
       FIN = document.createElement('div'); FIN.id = 'hy-fin';
-      FIN.innerHTML = '<button type="button" class="hy-go">この結果を送る</button><p class="hy-note hy-sent" role="status"></p><details class="hy-d"><summary>この記録を直す・消す</summary><div>'
+      FIN.innerHTML = '<details class="hy-d"><summary>この記録を直す・消す</summary><div>'
         + '<p class="hy-p">点数・名前・ルールを直すときは、点数の入力に戻します。直したら、もう一度「完了」を押してください。承認も、やり直しになります。</p><button type="button" class="hy-b hy-re">点数の入力に戻す</button>'
         + '<p class="hy-p">一覧から消した記録は、トップの一番下から元に戻せます。</p><button type="button" class="hy-b hy-del">一覧から消す</button><p class="hy-msg" role="alert"></p></div></details>';
       $('result').after(SEAL); $('main').append(FIN, BAR);
-      const on = (s, f) => FIN.querySelector(s).addEventListener('click', f), i = info(K);
-      on('.hy-go', async () => {
-        const t = C.title + ' ' + i.md + 'の結果', rk = prelimStats(), left = yet(DATA, i.mode).map(p => nmOf(DATA, p));
-        FIN.querySelector('.hy-sent').textContent = await share(t, t + '（' + i.mode + '人麻雀・' + cols().length + '半荘）\n' + rk.map(x => x.rank + '位 ' + dn(x.p) + ' ' + fpt(x.total)).join('\n') + (left.length ? '\n承認がまだ: ' + left.join('・') + '\nURLを開いて、承認してください。' : ''), okuru());
-      });
+      const on = (s, f) => FIN.querySelector(s).addEventListener('click', f);
       on('.hy-re', () => back(c, FIN));
       on('.hy-del', async () => {
-        if (!confirm((sei(c, DATA) ? 'これは、全員が承認した正式な記録です。\n' : '') + 'この記録を、トップの一覧から消します。よいですか？')) return;
+        if (!confirm('この記録を、トップの一覧から消します。よいですか？')) return;
         busy(FIN, true); say(FIN, '消しています…', true);
+        if (await kimari(c, FIN)) return;
         if (!await ixPut(K, K + ' x')) { busy(FIN, false); say(FIN, NG, false); return; }
         go(url(''));
       });
@@ -638,22 +691,23 @@ window.HEYA = (() => {
     }
     seal(c, d);
   }
-  // 承認の欄。全員がそろうまで、ほかの人の承認を見に行く
+  // 承認の欄。全員がそろうまで、「最新に更新」を出す
   const hm = x => x.slice(4, 6) + ':' + x.slice(6);
   function seal(c, d) {
     const m = c.mode, o = oks(d, m), left = ps(m).filter(p => !o[p]), me = mine(d, m), who = !me || PICK, nm = p => esc(nmOf(d, p));
     let h, b = '';
+    FIN.hidden = !left.length;
     if (!left.length) {
       // 最後に承認した時刻（年をまたいだ分は、後にする）
       const t = Object.values(o).sort((x, y) => { const f = z => (z.slice(0, 4) < K.slice(4, 8) ? '1' : '0') + z; return f(x) < f(y) ? 1 : -1; })[0];
       h = '<h2>✓ 正式な記録</h2><p class="hy-p">' + m + '人全員が、点数を承認しました<span style="white-space:nowrap">（' + Number(t.slice(0, 2)) + '月' + Number(t.slice(2, 4)) + '日 ' + hm(t) + '）。</span></p>';
       if (!BAR.hidden) b = '<p class="hy-st" role="status">✓ 全員が承認しました。<wbr>正式な記録です。</p>';   // 見ている間にそろったときだけ
     } else {
-      h = '<h2>点数の承認<span class="hy-cnt"><wbr>（' + (m - left.length) + '／' + m + '人）</span></h2><p class="hy-p">' + m + '人全員が承認すると、正式な記録として残ります。</p>';
+      h = '<div class="hy-hr"><h2>点数の承認<span class="hy-cnt"><wbr>（' + (m - left.length) + '／' + m + '人）</span></h2>' + udB + '</div>' + udM + '<p class="hy-p">' + m + '人全員が承認すると、正式な記録として残ります。その後は、直せません。</p>';
       if (who) h += '<p class="hy-lab">あなたは、どなたですか？</p><div class="hy-whs"></div>' + seeB + (me ? '<button type="button" class="hy-b hy-re">やめる</button>' : '');
       else {
         const ot = me === 'P0' ? [] : left.filter(p => p !== me);
-        h += '<ul class="hy-mem">' + ps(m).map(p => '<li><span>' + nm(p) + (p === me ? '<small>（あなた）</small>' : '') + '</span><small>' + (o[p] ? '✓ ' + hm(o[p]) : 'まだ') + '</small></li>').join('') + '</ul>'
+        h += '<ul class="hy-mem">' + ps(m).map(p => '<li><span>' + nm(p) + (p === me ? '<small>（あなた）</small>' : '') + '</span><small>' + (o[p] ? '✓ ' + hm(o[p]) : 'まだ') + '</small></li>').join('') + '</ul><p class="hy-note">ほかの人の画面が変わらないときは、「最新に更新」を押してもらってください。</p>'
           + '<div class="hy-2"><button type="button" class="hy-b hy-ng">点数が違うので<wbr>直す</button><button type="button" class="hy-b hy-re">' + reT(me) + '</button></div>'
           + (ot.length ? '<details class="hy-d"><summary>スマホがない人の分を承認する</summary><div><p class="hy-p">本人に点数を見てもらってから、押してください。</p>' + ot.map(p => '<button type="button" class="hy-b" data-q="' + p + '">' + nm(p) + 'さんの分を<wbr>承認する</button>').join('') + '</div></details>' : '');
       }
@@ -667,18 +721,19 @@ window.HEYA = (() => {
       SEAL.dataset.v = h; SEAL.innerHTML = h;
       if (op && SEAL.querySelector('details')) SEAL.querySelector('details').open = true;
     }
-    if (left.length && who) whoPut(SEAL.querySelector('.hy-whs'), c, d, () => { PICK = false; seal(c, DATA); }, p => o[p] ? '✓ 承認済み' : '');
+    if (left.length && who) whoPut(SEAL.querySelector('.hy-whs'), c, d, x => { PICK = false; if (x) fresh(c, x); else seal(c, DATA); }, (x, p) => oks(x, m)[p] ? '✓ 承認済み' : '');
     if (BAR.dataset.v !== b) { BAR.dataset.v = b; BAR.innerHTML = b; }
     BAR.hidden = !b;
-    if (left.length) watch(c, x => fresh(c, x)); else { clearInterval(WT); WT = 0; }
-    hi(c, d).then(y => { if (y) seal(c, DATA); });   // 選び直したときに、前の人の承認を外す
+    RF = left.length ? () => get1(c, x => fresh(c, x)) : null; udPut();
+    hi(c, d).then(x => { if (x) fresh(c, x); });   // 選び直したときに、前の人の承認を外す
   }
   // p さんの分を承認する。押したときに読み直し、出している点数と違えば、承認しないで出し直す
   async function approve(c, p) {
     const m = c.mode, el = p === mine(DATA, m) ? BAR : SEAL, n = nmOf(DATA, p) + 'さん', x = prelimStats().find(a => a.p === p);
-    if (!confirm(n + ' ' + x.rank + '位 ' + fpt(x.total) + '\n' + (el === BAR ? 'この点数を承認します。よいですか？' : n + '本人が、点数を確かめましたか？\n「OK」を押すと、' + n + 'の分を承認します。'))) return;
+    if (!confirm(n + ' ' + x.rank + '位 ' + fpt(x.total) + '\n' + (el === BAR ? 'この点数を承認します。\n全員が承認した後は、直せません。よいですか？' : n + '本人が、点数を確かめましたか？\n「OK」を押すと、' + n + 'の分を承認します。\n全員が承認した後は、直せません。'))) return;
     busy(el, true); say(el, '承認しています…', true);
     const d = await SETTEI.get(c), k = mark(DATA, m);
+    if (d && state(c, d) !== 'owari') alert('ほかの端末で、点数の入力に戻されています。\n承認は、していません。');
     if (d && (state(c, d) !== 'owari' || mark(d, m) !== k)) { busy(el, false); fresh(c, d); say(el, '点数が直されました。確かめてから、もう一度押してください。', false); return; }
     const v = '1,' + k + ',' + SETTEI.jst().replace(/\D/g, '').slice(4), y = d && await put(c, { [seat(p)]: v });
     busy(el, false);
@@ -694,16 +749,26 @@ window.HEYA = (() => {
     useData(d); saveFinal(c, d);
     if (same) kekka(c, d); else render();
   }
-  // 点数の入力に戻す
+  // 直す・消すの前に読み直す。前の画面のまま押すまでの間に、全員が承認していれば、正式な記録の画面に出し直して true（読めないときも true）
+  async function kimari(c, el) {
+    const d = await SETTEI.get(c);
+    if (d && !sei(c, d)) return false;
+    busy(el, false); say(el, d ? '' : NG, false);
+    if (d) { fresh(c, d); alert('全員が承認して、正式な記録になっています。もう直せません。'); }
+    return true;
+  }
+  // 点数の入力に戻す（全員が承認するまで）
   async function back(c, el) {
-    if (!confirm((sei(c, DATA) ? 'これは、全員が承認した正式な記録です。\n' : '') + '点数の入力に戻します。' + c.mode + '人全員の画面が、点数の入力に変わります。\n点数・名前・ルールを直すと、承認はやり直しになります。よいですか？')) return;
+    if (!confirm('点数の入力に戻します。\nほかの人の画面は、「最新に更新」を押すと、点数の入力に変わります。\n点数・名前・ルールを直すと、承認はやり直しになります。よいですか？')) return;
     busy(el, true); say(el, '戻しています…', true);
+    if (await kimari(c, el)) return;
     const j = await SETTEI.post(c, { action: 'lock', rounds: seq(c.prelim).map(x => String(x + 1)), on: false });
     if (!good(j)) { busy(el, false); say(el, NG, false); return; }
     ls.set('r:' + K, null); go(url('score/', K));
   }
   // 結果のページが受け口を読み直したとき。続きに戻っていたら、点数入力へ移って true
   function still(c, d) {
+    seen(d);
     if (state(c, d) === 'owari') return false;
     ls.set('r:' + K, null); go(url('score/', K));
     return true;
@@ -720,8 +785,19 @@ window.HEYA = (() => {
 .hy-go{min-height:60px;border:0;background:var(--accent);color:var(--accent-fg);font-size:1.25rem;font-weight:700}
 .hy-b{min-height:52px;border:1px solid var(--field);background:#fff;color:var(--fg);font-size:1.0625rem}
 .hy-go:disabled,.hy-b:disabled{opacity:.5;cursor:default}
-:is(.hy-go,.hy-b,.hy-live,.hy-rec,.hy-chips button,.hy-who button):focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+:is(.hy-go,.hy-b,.hy-man,.hy-live,.hy-rec,.hy-chips button,.hy-who button):focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+/* 使い方の入口は、ロゴの右に置く。入りきらない幅では、下の段に出る */
+.hy-hd{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 8px}.hy-hd .logo{flex:none}.hy-hd .sub{flex-basis:100%}
+.hy-man{display:flex;align-items:center;gap:8px;min-height:52px;padding:6px 14px 6px 12px;border:1px solid var(--field);border-radius:10px;background:#fff;color:var(--fg);font-size:1.125rem;font-weight:700;line-height:1.35;text-decoration:none;white-space:nowrap}
+.hy-man span{display:grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--accent);color:var(--accent-fg);font-size:1.0625rem;line-height:1}
+@media (max-width:340px){.hy-man{padding:6px 12px}.hy-man span{display:none}}
 .hy-2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+/* 見出しと、その右の「最新に更新」（下の段は、読んだ時刻） */
+.hy-hr{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 10px;margin:26px 0 8px}
+html .hy-hr.hy-hr.hy-hr>h2{flex:1 1 5.5em;margin:0}
+.hy-ud{flex:none;flex-direction:column;width:auto;min-width:8em;margin:0;line-height:1.3}
+.hy-ud small{color:var(--muted);font-size:1rem;font-variant-numeric:tabular-nums}.hy-ud small:empty{display:none}
+.hy-udm{margin:0 0 10px;color:var(--ng);font-size:1.0625rem;font-weight:700;line-height:1.5}.hy-udm:empty{display:none}
 #heya>h2:first-child{margin-top:8px}
 #heya>.hy-go{margin:0 0 14px}
 .hy-seg{display:grid;grid-template-columns:1fr 1fr;gap:8px}
@@ -773,12 +849,12 @@ html .hy-d.hy-d>summary{min-height:52px;margin:0;padding:8px 12px;font-size:1.06
 /* 完了は1日に1回だけ。何度も押す「送信する」と見分けがつくように、白地にする */
 #hy-end .hy-go{margin-top:0;border:2px solid var(--accent);background:#fff;color:var(--accent)}
 #hy-fin{margin-top:20px}
-#hy-seal{margin-top:14px}#hy-seal h2{margin:0 0 6px}#hy-seal>.hy-p:last-child,#hy-seal .hy-d.hy-d{margin-bottom:0}
+#hy-seal{margin-top:14px}#hy-seal h2,#hy-seal .hy-hr{margin:0 0 6px}#hy-seal .hy-note{margin:4px 0 0}#hy-seal>.hy-p:last-child,#hy-seal .hy-d.hy-d{margin-bottom:0}
 /* 承認のボタンは、自分が承認するまで、画面の下に出しておく */
 #hy-bar{position:sticky;bottom:0;z-index:2;padding:16px 0 10px;background:linear-gradient(to bottom,transparent,var(--bg) 14px)}#hy-bar[hidden]{display:none}
 #hy-bar .hy-go{margin:0}#hy-bar .hy-go small{display:block;font-size:1rem;font-weight:400}#hy-bar .hy-msg{margin:0 0 8px}
 .hy-st{margin:0;padding:12px 14px;border:2px solid var(--accent);border-radius:10px;background:var(--card);font-size:1.0625rem;font-weight:700;line-height:1.5;word-break:keep-all;overflow-wrap:anywhere}
 @media (max-width:319px){#hy-seal .hy-2{gap:0}.hy-box{padding:12px 10px}.hy-fix{margin:0 -10px;padding:14px 10px 10px}.hy-2{grid-template-columns:1fr;gap:0}html .hy-seg label{font-size:1.0625rem;gap:4px}}` }));
 
-  return { K, conf, doc, top, leave, still, score, kekka, me };
+  return { K, conf, doc, top, leave, still, score, kekka, me, yomu, miss, sumi };
 })();

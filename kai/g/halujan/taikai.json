@@ -24,6 +24,7 @@
   "uma": [15, 5, -5, -15],
   "tables": [1],
   "locked": [],
+  "manual": "manual.html",
   "rule": "rule4.html",
   "tensu": "tensu4.html",
   "sanma": {"tobi": true, "start": 45000, "return": 50000, "uma": [15, 0, -15], "rule": "rule.html", "tensu": "tensu.html"},

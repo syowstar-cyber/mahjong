@@ -392,9 +392,9 @@ const needPart = (src, name) => PARTS[name] || (PARTS[name] = new Promise(ok => 
   const go = n => { const s = document.createElement('script'); s.src = src; s.onload = () => ok(!!window[name]); s.onerror = () => { s.remove(); if (n < 3) setTimeout(go, 1500, n + 1); else { delete PARTS[name]; ok(false); } }; document.head.appendChild(s); };
   go(1);
 }));
-const needSettei = c => c.settei !== true ? Promise.resolve(true) : needPart('settei.js?v=6', 'SETTEI');
+const needSettei = c => c.settei !== true ? Promise.resolve(true) : needPart('settei.js?v=7', 'SETTEI');
 // 記録ごとに回を分ける会（taikai.json の heya。2026-12-24 Halu雀）だけ、その部品（heya.js）も読み込む。4ページとも同じ
-const needHeya = async () => (await Promise.all([needPart('settei.js?v=6', 'SETTEI'), needPart('heya.js?v=7', 'HEYA')])).every(Boolean);
+const needHeya = async () => (await Promise.all([needPart('settei.js?v=7', 'SETTEI'), needPart('heya.js?v=8', 'HEYA')])).every(Boolean);
 const bare = () => document.documentElement.classList.remove('mada');
 // ---- 半荘の数を決めない会（taikai.json の jiyu が true。2026-12-23 早川麻雀研究会「4人で半日するので、何回も半荘を登録できるように」） ----
 // 1卓の人数だけで打ち、終わるたびに次の半荘を入れる。prelim は入れられる上限（受け口は20まで）。
@@ -594,7 +594,7 @@ function render() {
   renderInfo();
   // 結果で何か起きても、ほかの欄は出す
   try { renderResult(); } catch (e) { ['result', 'tfold', 'pfold'].forEach(id => { $(id).hidden = true; }); }
-  if (c.heya && resultDone()) HEYA.kekka(c, DATA);   // 結果を送る・直す・消す
+  if (c.heya && resultDone()) HEYA.kekka(c, DATA);   // 点数の承認・直す・消す
   if (DATA_ST === 'ok') rememberEnd(resultDone());
   // 結果が出たら（2026-11-14 主催）: 切り替えボタンのルール・早見表・対戦表は出さず、点数入力は「対戦結果」と呼ぶ（pageLinks は render より先に呼ばれる）。
   // 自分の卓の欄は、名前の選択も含めて出さない（見出し・名前の選択・自分の表・最新に更新・席の決まり。2026-11-14 主催「トップの名前の選択を外して」）。
@@ -905,7 +905,7 @@ function autoOpen(id, key, open) { if (FOLD[id] === key) return; FOLD[id] = key;
 // 「最新に更新」の横の時刻。受け口の updated は名簿や生年月日を送っても進むので、点数が1つも入っていない間は出さない。開催日は自動の読み直しも書く
 function renderUpdated() {
   const scored = !!DATA && Object.values(DATA.rounds || {}).some(r => r && Object.keys(r).length);
-  $('updated').textContent = [!scored || !DATA.updated ? '' : jiyu() ? tsShort(DATA.updated) + ' 更新' : '点数の最終更新 ' + DATA.updated, CFG.date === today() ? '2分ごとに読み直します' : ''].filter(Boolean).join('・');
+  $('updated').textContent = [!scored || !DATA.updated ? '' : jiyu() ? tsShort(DATA.updated) + ' 更新' : '点数の最終更新 ' + DATA.updated, CFG.date === today() && !CFG.heya ? '2分ごとに読み直します' : ''].filter(Boolean).join('・');
 }
 // 自分の半荘ごとの進み具合（受け口の入力済みの卓から）。打つ半荘は自分の卓に点数が入ったら済み、抜け番・お休みの半荘はその半荘の卓がぜんぶ済んだら済み。
 // 名前を選んでいないときと、受け口が読めていない間は null（済みも次も出さない）
@@ -1491,11 +1491,12 @@ async function load() {
   if (hold) { setTitle(c.title, allFixed(c) && (c.final.tables > 0 || c.jiyu === true)); $('sub').textContent = '読み込み中…'; document.querySelectorAll('.pnav a.rule, .pnav a.tensu, .pnav a.oras').forEach(a => { a.hidden = true; }); scoreLink(null); } else open();
   if (!api) return;
   // 写しで出した後は、受け口の中身が写しと同じなら出し直さない（画面を動かさない）。受け口を読めなかったときも、写しのまま
-  let same = false;
+  let same = false, yon = false;
   try {
     const j = await getApi(api + '?kai=' + encodeURIComponent(c.kai));
     if (j.ok && j.data && j.data.kai === c.kai) {
       if (c.heya && HEYA.still(c, j.data)) return;   // 続きに戻した記録は、点数入力へ移る
+      yon = true;
       same = !!snap && canon(j.data) === canon(snap);
       useData(j.data);
       saveFinal(c, j.data);
@@ -1504,6 +1505,7 @@ async function load() {
   // 読み直しで通信が切れたときは、前に読めた名前と点数のまま出す
   catch (e) { same = !!snap; if (!DATA) { notes.push('名前を読めませんでした（通信）。番号で出しています。'); DATA_ST = 'ng'; } if (UCHI_ST !== 'ok') UCHI_ST = 'net'; }
   clearTimeout(timer);
+  if (c.heya && !yon) HEYA.miss();
   setup(notes.join(' '));
   if ($('main').hidden) open(); else if (!same) render();
   if (jy !== null && jy === Math.round(scrollY)) jumpToHash();
@@ -1521,12 +1523,13 @@ if (SH && hasFinal(SH.kai)) $('sub').textContent = '';
 load();
 // 当日は、いまの行の色を1分ごとに動かす
 setInterval(() => { if (CFG) renderSched(); }, 60000);
-// 開催日は、画面に出ているときだけ2分ごとに読み直す（決勝ラインと「次は」を新しくする。受け口の読み取りは1日の回数に上限があるため、点数入力ページと同じ間隔で、ほかの日は読み直さない）
-setInterval(() => { if (CFG && CFG.date === today() && !document.hidden && Date.now() - LAST_LOAD >= 120000) load(); }, 15000);
+// 開催日は、画面に出ているときだけ2分ごとに読み直す（決勝ラインと「次は」を新しくする。受け口の読み取りは1日の回数に上限があるため、点数入力ページと同じ間隔で、ほかの日は読み直さない）。
+// Halu雀は、自動では読み直さない（主催 2026-12-27「ハル雀の自動更新は停止」）。記録のページの読み直しは、戻ったときも heya.js の「読み直し」
+setInterval(() => { if (CFG && !CFG.heya && CFG.date === today() && !document.hidden && Date.now() - LAST_LOAD >= 120000) load(); }, 15000);
 // ホーム画面のアプリ用の読み込みの手伝い（kai/sw.js）。試験の写しでは使わない
 if ('serviceWorker' in navigator && window.KAI_CONF_DIR === undefined) navigator.serviceWorker.register('sw.js').catch(() => {});
 // 裏から戻ったとき、2分以上たっていれば読み直す（当日の組み直しに気づけるように）
-document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - LAST_LOAD >= 120000) load(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - LAST_LOAD >= 120000 && !(window.HEYA && HEYA.K)) load(); });
 </script>
 <a class="top" href="#" title="上へ">↑</a>
 </body>

@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="ja" data-theme="miyasui">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#eef1f4">
+<title>Halu雀 使い方マニュアル</title>
+<link rel="apple-touch-icon" href="icon-180.png"><link rel="icon" type="image/png" href="icon-192.png">
+<!-- 使い方マニュアル（2026-12-27 主催「Halu雀のわかりやすいマニュアルページもトップに作って」）。入口は、トップのロゴの右の「使い方」（taikai.json の manual を heya.js が読む）。
+     画面の言葉（「」の中）と画面の写し（manual/ の webp）は、本物の画面と同じにする。画面を直したときの直し方は kai/README.md の「使い方マニュアル」。
+     写しの中の朱色の丸の番号と、写しの下の番号（ol.te）を合わせる。写しの前から続く番号は style="--s:<前の番号>" -->
+<style>
+:root{--bg:#eef1f4;--fg:#14191e;--muted:#3f4a54;--line:#c3ccd4;--field:#66727d;--accent:#005b52;--accent-fg:#fff;--card:#fff;--card2:#f4f6f8;--soft:#e3f1ee;--focus:#0b57d0;--ng:#b83200}
+*{box-sizing:border-box}
+html{background:var(--bg)}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:-apple-system,"Hiragino Sans","Hiragino Kaku Gothic ProN","Noto Sans JP","Yu Gothic UI",sans-serif;font-size:17px;line-height:1.6;-webkit-text-size-adjust:100%}
+a{color:var(--accent)}
+.wrap{max-width:760px;margin:0 auto;padding:12px 16px 84px}
+header h1{margin:0;font-size:1.25rem;line-height:1.4}
+header h1 .w{display:inline-block}
+header .sub{color:var(--muted);font-size:1rem}
+p{margin:8px 0;text-wrap:pretty}
+p,.te,.ho,.oth{word-break:auto-phrase}
+:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.pnav a{display:flex;align-items:center;justify-content:center;min-height:48px;text-decoration:none;font-weight:700}
+.top{position:fixed;right:12px;bottom:12px;z-index:3;background:var(--accent);color:var(--accent-fg);font-size:1.3rem;font-weight:700;display:none;align-items:center;justify-content:center;text-decoration:none}.top.on{display:flex}
+/* 全体の流れ。押すと、その番号の説明へ */
+.flow{margin:0;padding:0;list-style:none;border:1px solid var(--line);border-radius:12px;background:var(--card);overflow:hidden}
+.flow li+li{border-top:1px solid var(--line)}
+.flow a{display:grid;grid-template-columns:38px minmax(0,1fr) 14px;align-items:center;gap:0 12px;min-height:64px;padding:8px 14px;color:var(--fg);text-decoration:none}
+.flow a:focus-visible{outline-offset:-3px}
+.flow a::after{content:"";width:9px;height:9px;border:solid var(--accent);border-width:0 3px 3px 0;transform:translateY(-3px) rotate(45deg)}
+.flow b{display:block;font-size:1.1875rem;line-height:1.4;word-break:keep-all;overflow-wrap:anywhere}
+.no{display:grid;place-items:center;width:38px;height:38px;border-radius:9px;background:var(--accent);color:var(--accent-fg);font-size:1.25rem;font-weight:700;line-height:1}
+/* 3つ並ばない幅（字を大きくしたとき）は、2つと1つに分かれる */
+.mo{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 0}
+.mo a{flex:1 1 5.5em;display:flex;align-items:center;justify-content:center;min-height:52px;padding:4px 3px;border:1px solid var(--field);border-radius:8px;background:var(--card);color:var(--fg);font-size:1rem;font-weight:700;line-height:1.35;text-align:center;text-decoration:none;word-break:keep-all;overflow-wrap:anywhere}
+/* だれがするか。4つの丸＝打つ4人 */
+.who{display:flex;align-items:baseline;gap:8px;margin:0;color:var(--muted);font-size:1rem;line-height:1.5;word-break:keep-all;overflow-wrap:anywhere}
+.who svg{flex:none;width:50px;height:11px;fill:none;stroke:currentColor;stroke-width:1.5;color:var(--fg)}
+/* 章 */
+section{margin:40px 0 0;scroll-margin-top:6px}
+#content h2{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:0 12px;margin:0 0 6px;padding:0;font-size:1.4375rem;line-height:1.35;word-break:keep-all;overflow-wrap:anywhere}
+#content h2.p{display:block;padding:0 0 6px;border-bottom:2px solid var(--fg);font-size:1.3125rem}
+#content h3{margin:24px 0 8px;font-size:1.1875rem;line-height:1.45}
+/* 画面の写し */
+.shot{width:100%;max-width:354px;margin:14px auto 10px}
+.shot img{display:block;width:100%;height:auto;border:3px solid var(--fg);border-radius:16px;background:var(--card)}
+/* 番号の付いた説明。丸の番号は、写しの中の番号と同じ */
+.te{margin:0;padding:0;list-style:none;counter-reset:n var(--s,0)}
+.te li{counter-increment:n;display:grid;grid-template-columns:30px minmax(0,1fr);gap:0 10px;margin:0;padding:7px 0}
+.te li::before{content:counter(n);display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--ng);color:#fff;font-size:1.0625rem;font-weight:700;line-height:1}
+.te li>div{padding-top:1px;font-size:1.0625rem;line-height:1.65;text-wrap:pretty}
+/* 補足 */
+.ho{margin:12px 0 0;padding:12px 14px 12px 34px;border:1px solid var(--line);border-radius:10px;background:var(--card);font-size:1.0625rem;line-height:1.6}
+.ho li{margin:0;text-wrap:pretty}.ho li+li{margin-top:6px}
+/* 困ったとき */
+details{margin:0 0 8px;border:1px solid var(--line);border-radius:10px;background:var(--card)}
+summary{min-height:56px;padding:8px 14px;font-weight:700;text-wrap:balance;word-break:keep-all;overflow-wrap:anywhere;cursor:pointer}
+details>div{padding:0 14px 14px;font-size:1.0625rem}
+details>div p:first-child{margin-top:2px}
+details.ph{margin:14px 0 0}details.ph .ho{background:var(--card2)}
+/* ほかの画面 */
+.oth{margin:0;border:1px solid var(--line);border-radius:12px;background:var(--card)}
+.oth div{display:grid;grid-template-columns:5.2em minmax(0,1fr);gap:0 10px;padding:10px 14px}.oth div+div{border-top:1px solid var(--line)}
+.oth dt{font-weight:700}.oth dd{margin:0;text-wrap:pretty}
+.go{display:flex;align-items:center;justify-content:center;min-height:60px;margin:36px 0 0;padding:8px 14px;border-radius:10px;background:var(--accent);color:var(--accent-fg);font-size:1.25rem;font-weight:700;text-decoration:none}
+/* 広い画面では、写しの右に説明を並べる */
+@media (min-width:660px){.duo{display:grid;grid-template-columns:354px minmax(0,1fr);gap:0 24px;align-items:start}.duo .shot{margin:14px 0 10px}.duo>.te{margin-top:14px}details .duo{grid-template-columns:300px minmax(0,1fr)}}
+@media (max-width:319px){.oth div{grid-template-columns:1fr}.ho{padding-left:28px}}
+</style>
+<!-- 会のデザイン（taikai.json の theme と同じ名前） -->
+<link rel="stylesheet" href="../../theme/miyasui.css">
+<script src="../../fresh.js" defer></script>
+</head>
+<body>
+<!-- だれがするかの印: d1＝1人、d3＝ほかの3人、d4＝全員 -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<g id="d1"><circle fill="currentColor" cx="6" cy="5.5" r="4.5"/><circle cx="18.7" cy="5.5" r="4.5"/><circle cx="31.3" cy="5.5" r="4.5"/><circle cx="44" cy="5.5" r="4.5"/></g>
+<g id="d3"><circle cx="6" cy="5.5" r="4.5"/><circle fill="currentColor" cx="18.7" cy="5.5" r="4.5"/><circle fill="currentColor" cx="31.3" cy="5.5" r="4.5"/><circle fill="currentColor" cx="44" cy="5.5" r="4.5"/></g>
+<g id="d4"><circle fill="currentColor" cx="6" cy="5.5" r="4.5"/><circle fill="currentColor" cx="18.7" cy="5.5" r="4.5"/><circle fill="currentColor" cx="31.3" cy="5.5" r="4.5"/><circle fill="currentColor" cx="44" cy="5.5" r="4.5"/></g>
+</defs></svg>
+<div class="wrap">
+  <header>
+    <h1 id="ttl">🀄 <span class="w">Halu雀</span> <span class="w">使い方マニュアル</span></h1>
+    <div class="sub">点数の記録のしかたを、画面の写しで順に説明します。</div>
+  </header>
+  <nav class="pnav" aria-label="ページ切り替え"><a href="../../?g=halujan">トップへもどる</a></nav>
+  <main id="content">
+
+  <h2 class="p" id="nagare">全体の流れ</h2>
+  <p>半荘が終わるたびに4人の点棒を入れると、順位とポイントが自動で出ます。スマホだけで使えて、登録はいりません。</p>
+  <ol class="flow">
+    <li><a href="#s1"><span class="no">1</span><span><b>記録を<wbr>作る</b><span class="who"><svg aria-hidden="true"><use href="#d1"/></svg>だれか1人</span></span></a></li>
+    <li><a href="#s2"><span class="no">2</span><span><b>QRで<wbr>入る</b><span class="who"><svg aria-hidden="true"><use href="#d3"/></svg>ほかの人</span></span></a></li>
+    <li><a href="#s3"><span class="no">3</span><span><b>ルールを<wbr>決める</b><span class="who"><svg aria-hidden="true"><use href="#d1"/></svg>だれか1人</span></span></a></li>
+    <li><a href="#s4"><span class="no">4</span><span><b>点数を<wbr>入れる</b><span class="who"><svg aria-hidden="true"><use href="#d1"/></svg><span>半荘が<wbr>終わるたびに、だれか1人</span></span></span></a></li>
+    <li><a href="#s5"><span class="no">5</span><span><b>完了する</b><span class="who"><svg aria-hidden="true"><use href="#d1"/></svg>最後に、だれか1人</span></span></a></li>
+    <li><a href="#s6"><span class="no">6</span><span><b>点数を<wbr>承認する</b><span class="who"><svg aria-hidden="true"><use href="#d4"/></svg>全員</span></span></a></li>
+  </ol>
+  <p class="note">「だれか1人」は、番号ごとに違う人でもかまいません。</p>
+  <nav class="mo" aria-label="そのほか"><a href="#komatta">困ったとき</a><a href="#hoka">ほかの画面</a><a href="#home">ホーム画面に<wbr>入れる</a></nav>
+
+  <section id="s1">
+    <h2><span class="no">1</span><span>記録を<wbr>作る</span></h2>
+    <p class="who"><svg aria-hidden="true"><use href="#d1"/></svg>だれか1人がします。ほかの人は作りません。</p>
+    <div class="duo">
+      <figure class="shot"><img src="manual/top.webp?v=1" width="348" height="775" alt="トップの画面。人数のボタン、名前の欄、「このメンバーで確定する」に、1から3の番号が付いている。"></figure>
+      <ol class="te">
+        <li><div>4人麻雀か3人麻雀を選びます。</div></li>
+        <li><div>打つ人の名前を入れます。下に出ている名前を押しても入ります。</div></li>
+        <li><div><b>「このメンバーで確定する」</b>を押します。</div></li>
+        <li><div><b>「あなたは、どなたですか？」</b>と出たら、自分の名前を押します。</div></li>
+      </ol>
+    </div>
+    <div class="duo">
+      <figure class="shot"><img src="manual/qr.webp?v=1" width="348" height="559" alt="QRの画面。QRに、5の番号が付いている。" loading="lazy"></figure>
+      <ol class="te" style="--s:4">
+        <li><div>QRが出ます。ほかの人に、この画面を見せます。</div></li>
+      </ol>
+    </div>
+    <ul class="ho"><li>QRを読めない人には、<b>「URLを送る」</b>でLINEなどに送れます。その日に集まった人だけに送ってください。</li></ul>
+  </section>
+
+  <section id="s2">
+    <h2><span class="no">2</span><span>QRで<wbr>入る</span></h2>
+    <p class="who"><svg aria-hidden="true"><use href="#d3"/></svg>ほかの人が、自分のスマホでします。</p>
+    <ol class="te">
+      <li><div>スマホのカメラで、QRを読みます。出てきたリンクを押すと、ページが開きます。</div></li>
+    </ol>
+    <div class="duo">
+      <figure class="shot"><img src="manual/who.webp?v=1" width="348" height="486" alt="「あなたは、どなたですか？」の画面。4人の名前のボタンに、2の番号が付いている。" loading="lazy"></figure>
+      <ol class="te" style="--s:1">
+        <li><div>自分の名前を押します。最後に、この名前で点数を承認します。</div></li>
+        <li><div>ルールが決まったら、<b>「点数の画面へ進む」</b>を押します。</div></li>
+      </ol>
+    </div>
+    <ul class="ho"><li>打たない人は、<b>「メンバーではない（見るだけ）」</b>を押すと、見るだけで入れます。</li></ul>
+  </section>
+
+  <section id="s3">
+    <h2><span class="no">3</span><span>ルールを<wbr>決める</span></h2>
+    <p class="who"><svg aria-hidden="true"><use href="#d1"/></svg>だれか1人がします。</p>
+    <ol class="te">
+      <li><div>QRの画面の下にある<b>「ルールの設定へ進む」</b>を押します。</div></li>
+    </ol>
+    <div class="duo">
+      <figure class="shot"><img src="manual/rule.webp?v=1" width="348" height="732" alt="ルールを決める画面。持ち点・返し点・順位点の欄に2、「このルールで始める」に3の番号が付いている。" loading="lazy"></figure>
+      <ol class="te" style="--s:1">
+        <li><div>変えたい所だけ変えます。そのままでも始められます。</div></li>
+        <li><div><b>「このルールで始める」</b>を押します。点数の画面になります。</div></li>
+      </ol>
+    </div>
+    <ul class="ho">
+      <li>決まったことを、ほかの人に伝えてください。ほかの人は<b>「点数の画面へ進む」</b>を押します。</li>
+      <li>まだ入っていない人がいても、先に進めます。</li>
+      <li>始めた後でも、<b>「ルール」</b>のページで変えられます。</li>
+    </ul>
+  </section>
+
+  <section id="s4">
+    <h2><span class="no">4</span><span>点数を<wbr>入れる</span></h2>
+    <p class="who"><svg aria-hidden="true"><use href="#d1"/></svg><span>半荘が<wbr>終わるたびに、だれか1人がします。</span></p>
+    <div class="duo">
+      <figure class="shot"><img src="manual/ten.webp?v=1" width="348" height="425" alt="点数入力の画面。3人の点棒の欄に1、残りの1人の欄に2、送信のボタンに3の番号が付いている。" loading="lazy"></figure>
+      <ol class="te">
+        <li><div>3人の点棒を入れます。最後の「00」は打ちません（41,200点なら「412」）。</div></li>
+        <li><div>残りの1人は、自動で入ります。</div></li>
+        <li><div>合計に「✓」が付いたら、送信のボタンを押します。</div></li>
+      </ol>
+    </div>
+    <div class="duo">
+      <figure class="shot"><img src="manual/kou.webp?v=1" width="348" height="221" alt="点数入力の画面の上。「点数の報告」の右の「最新に更新」のボタンに、4の番号が付いている。" loading="lazy"></figure>
+      <ol class="te" style="--s:3">
+        <li><div>ほかの人が送った点数は、<b>「最新に更新」</b>を押すと出ます。画面は、自分では新しくなりません。</div></li>
+      </ol>
+    </div>
+    <ul class="ho">
+      <li>マイナスの点は、<b>「−」</b>のボタンを押してから打ちます。</li>
+      <li>送ると、次の半荘の欄に変わります。いまの順位は、その下の「集計・順位」に出ます。</li>
+    </ul>
+    <details class="ph"><summary>写真でも入れられます<wbr>（4人麻雀だけ）</summary><div>
+    <p>全自動卓の手元に、4人分の点が赤い数字で出る卓で使えます。読めない卓では、手で入れてください。</p>
+    <div class="duo">
+      <figure class="shot"><img src="manual/sya.webp?v=1" width="348" height="799" alt="写真で入れる欄。「カメラで撮る」に1、大きい数字に2、名前のボタンに3の番号が付いている。" loading="lazy"></figure>
+      <ol class="te">
+        <li><div>点棒を全部しまってから、<b>「カメラで撮る」</b>で、手元の赤い数字を撮ります。</div></li>
+        <li><div>大きい数字には、自分の名前が先に入ります。自分の席の表示を撮ってください。</div></li>
+        <li><div>右の数字の人と、上の数字の人を順に押します。残りの1人は自動で入ります。</div></li>
+        <li><div>下の欄に入った点数を確かめて、送信のボタンを押します。</div></li>
+      </ol>
+    </div>
+    <ul class="ho">
+      <li>ほかの人の席の表示を撮ったときは、<b>「選び直す」</b>を押します。</li>
+      <li>写真は、そのスマホの中だけで読みます。どこにも送りません。</li>
+    </ul>
+    </div></details>
+  </section>
+
+  <section id="s5">
+    <h2><span class="no">5</span><span>完了する</span></h2>
+    <p class="who"><svg aria-hidden="true"><use href="#d1"/></svg><span>全部の半荘が<wbr>終わったら、だれか1人がします。</span></p>
+    <div class="duo">
+      <figure class="shot"><img src="manual/kan.webp?v=1" width="348" height="143" alt="点数入力の画面の下にある、「完了して、本日の結果を見る」のボタン。1の番号が付いている。" loading="lazy"></figure>
+      <ol class="te">
+        <li><div>点数入力の画面の下にある<b>「完了して、本日の結果を見る」</b>を押します。</div></li>
+        <li><div>確かめの文が出たら、「OK」を押します。</div></li>
+        <li><div>ほかの人は、<b>「最新に更新」</b>を押すと、結果の画面になります。</div></li>
+      </ol>
+    </div>
+    <ul class="ho"><li>チップありのときは、先に<b>「チップの枚数を入れる（最後に1回）」</b>へ枚数を入れます。</li></ul>
+  </section>
+
+  <section id="s6">
+    <h2><span class="no">6</span><span>点数を<wbr>承認する</span></h2>
+    <p class="who"><svg aria-hidden="true"><use href="#d4"/></svg>全員が、自分のスマホでします。</p>
+    <div class="duo">
+      <figure class="shot"><img src="manual/sho.webp?v=1" width="348" height="674" alt="本日の結果の画面。最終順位に1、「この点数を承認する」に2の番号が付いている。" loading="lazy"></figure>
+      <ol class="te">
+        <li><div>自分の順位とポイントを確かめます。</div></li>
+        <li><div><b>「この点数を承認する」</b>を押し、次に「OK」を押します。</div></li>
+      </ol>
+    </div>
+    <div class="duo">
+      <figure class="shot"><img src="manual/sei.webp?v=1" width="348" height="134" alt="「✓ 正式な記録」の欄。4人全員が点数を承認しました、と出ている。" loading="lazy"></figure>
+      <ol class="te" style="--s:2">
+        <li><div>全員が承認すると、正式な記録になります。トップの「これまでの記録」に残ります。</div></li>
+      </ol>
+    </div>
+    <ul class="ho">
+      <li><b>全員が承認した後は、直すことも消すこともできません。</b>先に点数をよく見てください。</li>
+      <li>点数が違うときは、承認しないで<b>「点数が違うので直す」</b>を押します。</li>
+      <li>だれが承認したかは、<b>「最新に更新」</b>を押すと分かります。</li>
+      <li>スマホがない人の分は、<b>「スマホがない人の分を承認する」</b>から、ほかの人が押せます。</li>
+    </ul>
+  </section>
+
+  <section id="komatta">
+    <h2 class="p">困ったとき</h2>
+    <h3>画面と点数</h3>
+    <details><summary>画面を<wbr>閉じてしまった</summary><div>
+      <p>トップの<b>「続いている記録」</b>から戻れます。始めた日の次の日まで出ます。</p>
+      <figure class="shot"><img src="manual/tuz.webp?v=1" width="348" height="306" alt="トップの「続いている記録」。「4人麻雀の続きを開く」のボタンが出ている。" loading="lazy"></figure>
+    </div></details>
+    <details><summary>ほかの人が<wbr>入れた点数が<wbr>出ない</summary><div>
+      <p><b>「最新に更新」</b>を押します。押すまでは、前に読んだときの画面のままです。</p>
+      <p>ページを開き直したときと、ほかのアプリから戻ったときにも、新しくなります。</p>
+    </div></details>
+    <details><summary>間違えた点数を<wbr>送った</summary><div>
+      <p>点数入力の「半荘」の欄で、直したい半荘を選びます。点棒を入れ直して送ると、新しい点数に替わります。</p>
+      <p>その半荘を消すときは、<b>「○半荘目の点数を取り消す」</b>を押します。</p>
+    </div></details>
+    <details><summary>「送信に<wbr>失敗しました」と<wbr>出た</summary><div>
+      <p>少し待ってから、もう一度押します。入れた点棒は、画面に残っています。同じ半荘が2回入ることはありません。</p>
+    </div></details>
+    <details><summary>完了した後で、<wbr>間違いに<wbr>気づいた</summary><div>
+      <p>結果のページの<b>「点数が違うので直す」</b>を押すと、点数の入力に戻ります。直したら、もう一度完了します。承認は、全員がやり直します。</p>
+      <p>直せるのは、全員が承認するまでです。正式な記録になった後は、直せません。</p>
+    </div></details>
+    <h3>人と名前</h3>
+    <details><summary>名前を直したい・<wbr>QRをまた<wbr>出したい</summary><div>
+      <p>点数入力の下にある<b>「QRを出す・名前を直す」</b>を開きます。</p>
+    </div></details>
+    <details><summary>自分の名前を<wbr>選び間違えた</summary><div>
+      <p><b>「自分を選び直す」</b>を押します。QRの画面、点数入力の「QRを出す・名前を直す」の中、結果のページの「点数の承認」にあります。</p>
+    </div></details>
+    <details><summary>スマホがない<wbr>人がいる</summary><div>
+      <p>その人は、QRで入らなくてもかまいません。最後に点数を見てもらい、ほかの人が<b>「スマホがない人の分を承認する」</b>から押します。</p>
+    </div></details>
+    <h3>ルールと記録</h3>
+    <details><summary>ルールを<wbr>途中で変えたい</summary><div>
+      <p>上に並んだボタンの<b>「ルール」</b>を開き、<b>「設定を変える」</b>を押します。何半荘目から使うかも選べます。</p>
+    </div></details>
+    <details><summary>3人麻雀のとき</summary><div>
+      <p>流れは4人麻雀と同じです。写真で入れる欄は出ません。</p>
+    </div></details>
+    <details><summary>記録をやめたい・<wbr>消したい</summary><div>
+      <p>点数が1つもない記録は、<b>「この記録をやめる」</b>を押します。QRの画面と、点数入力の下にあります。やめた記録は、元に戻せません。</p>
+      <p>点数がある記録は、完了してから消します。結果のページの<b>「この記録を直す・消す」</b>を開き、<b>「一覧から消す」</b>を押します。全員が承認した後は、消せません。</p>
+    </div></details>
+    <details><summary>記録は、<wbr>だれが<wbr>見られますか</summary><div>
+      <p>ページのURLを知っている人は、だれでも見られます。名前は、あだ名でもかまいません。</p>
+    </div></details>
+  </section>
+
+  <section id="hoka">
+    <h2 class="p">ほかの画面</h2>
+    <p>点数入力の画面の、上に並んだボタンから開けます。</p>
+    <dl class="oth">
+      <div><dt>ルール</dt><dd>ルールを見る・変える</dd></div>
+      <div><dt>早見表</dt><dd>アガリの点数を調べる</dd></div>
+      <div><dt>オーラス</dt><dd>最後の局で、トップになれるアガリを調べる</dd></div>
+      <div><dt>個人成績</dt><dd>1人ずつの着順と、ポイントの動きを見る</dd></div>
+    </dl>
+  </section>
+
+  <section id="home">
+    <h2 class="p">ホーム画面に<wbr>入れる</h2>
+    <p>入れると、アプリのように開けます。入れなくても使えます。先に<a href="../../?g=halujan">トップ</a>を開いてください。</p>
+    <dl class="oth">
+      <div><dt>iPhone</dt><dd>共有ボタン（四角に上向きの矢印）→「ホーム画面に追加」。共有ボタンが見当たらなければ、「…」の中にあります。</dd></div>
+      <div><dt>Android</dt><dd>右上の「︙」→「ホーム画面に追加」か「アプリをインストール」</dd></div>
+    </dl>
+  </section>
+
+  </main>
+  <a class="go" href="../../?g=halujan">トップへもどる</a>
+  <a class="top" href="#nagare" title="全体の流れへ">↑</a>
+  <footer class="copy" style="margin:28px 0 0;text-align:center;font-size:1rem;line-height:1.6;color:var(--muted,#5f6368)"><span style="display:inline-block">© 2026 syowstar-cyber</span>　<span style="display:inline-block">無断での転載・利用はご遠慮ください</span></footer>
+</div>
+<script>
+// 「↑」は、下へ行ったときだけ出す（一番上では本文に重ねない）
+addEventListener('scroll', () => { document.querySelector('.top').classList.toggle('on', scrollY > innerHeight); }, { passive: true });
+</script>
+</body>
+</html>
