@@ -18,6 +18,7 @@
 //     date は抽せんの日。その日の18:00（JST）より前は error:'early' で断る（型を作り直せるのは18:00まで＝kumiawase.py の KUJI_CUT と同じ）。
 //     直すと前の番号を log に残す（直した時刻を対戦表に出すため。直近 KUJI_LOG_MAX 件）。n4 '' は取り消し。点数ではないので最終更新（U_）は動かさない
 //   LOG = 送信履歴の直近 LOG_MAX 件（1件＝'MMDDHHmmss|kai|操作|半荘|卓'）
+//   Q = {t, n, s, m}   1日の読み書きの、およその回数（下の kazu_。2026-12-27）。GET でも返事でも返さない
 // 回を替えても消す作業は要らない（kai が違えば置き場が別）。古い回を消すのはエディタの purgeKai。
 //
 // 受け口（URL は1つ。キーなし＝第20回と同じ。範囲だけ検査し、送信履歴に時刻を残す）:
@@ -33,7 +34,7 @@
 //   POST {action:'lock', kai, rounds:['1', …], on:true|false} … 半荘の確定を付ける（true）・外す（false）
 //   POST {action:'kuji', kai, date:'YYYY-MM-DD', n4:'0482'|''} … くじの番号（全角の数字は半角にする。'' で取り消し。同じ番号を送り直しても変えない）
 //   round は予選 '1'〜'20'・決勝 'F1'〜'F9'、table は 1〜TABLE_MAX。
-//   返事は {ok:true, data:{kai, rounds, roster, updated, agerank, uchiage, live, shift, locked, kuji}} か {ok:false, error:'…'}。
+//   返事は {ok:true, data:{kai, rounds, roster, updated, agerank, uchiage, live, shift, locked, kuji}} か {ok:false, error:'…'}。GET の返事には ver（VER）も付く。
 //   同じ半荘のほかの卓に入っている人を送ると error:'dup'（players に該当者）で断る（卓の取り違え）。確定した半荘（X_）への score・clear は error:'locked'（data 付き）で断る
 
 const KAI_RE = /^[0-9A-Za-z-]{1,24}$/;   // '_' は置き場の名前の区切りに使うので入れない
@@ -46,18 +47,57 @@ const LOG_MAX = 100;
 const TIME_RE = /^([01][0-9]|2[0-3]):[0-5][0-9]$/;
 const SHIFT_MAX = 20, SHIFT_MIN_MAX = 180;   // 当日の時刻ずらしは20件まで・1件で前後180分まで
 const KUJI_LOG_MAX = 10;
+const VER = '2026-12-27';   // この版の日付。GET の返事に入る（デプロイが済んだかを見るため）。Code.gs を直したら上げる
 
 // スクリプト プロパティは1日の読み書きの回数に上限がある（無料アカウントは1日5万回）。
 // 1回の実行では getProperties() を1回だけ呼んで写し（SNAP）を作り、読むのはそこから（第20回 2026-10-24 の学び）。
 // 書くときは本物に書いて、写しも同じに直す。写しを作るのは GET の頭と、POST でロックを取った後だけ
-let SNAP = null;
-function snap_() { SNAP = PropertiesService.getScriptProperties().getProperties(); }
+let SNAP = null, OPS = 0;   // OPS＝この実行で読み書きした回数（kazu_ が数えに足す）
+function snap_() { OPS++; SNAP = PropertiesService.getScriptProperties().getProperties(); }
 function get_(k) { return Object.prototype.hasOwnProperty.call(SNAP, k) ? SNAP[k] : null; }
 function json_(k, dflt) {
   try { const v = JSON.parse(get_(k) || 'null'); return v === null ? dflt : v; } catch (e) { return dflt; }
 }
-function set_(k, v) { PropertiesService.getScriptProperties().setProperty(k, v); SNAP[k] = String(v); }
-function del_(k) { PropertiesService.getScriptProperties().deleteProperty(k); delete SNAP[k]; }
+function set_(k, v) { OPS++; PropertiesService.getScriptProperties().setProperty(k, v); SNAP[k] = String(v); }
+function del_(k) { OPS++; PropertiesService.getScriptProperties().deleteProperty(k); delete SNAP[k]; }
+
+// 1日の読み書きの回数を数え、上限の半分を過ぎたら、持ち主（ウェブアプリを実行しているアカウント）にメールで知らせる（主催 2026-12-27「１日の上限の半分を過ぎたら教えて」）。
+// 数えは CacheService に置く（1日の上限の表に無いので、数えるために上限を使わない）。早く消えることがあるので、KAZU_HOZON 回ごとに置き場の Q にも残す。同時に来た分は数え落とすことがある＝およその数。
+//   Q = {t: 数え始め（ミリ秒）, n: 回数, s: 置き場に残したときの回数, m: 知らせたら 1}。上限は、はじめの使用から24時間で戻る（公式）ので、24時間たったら数え直す
+// 数えられなくても・メールを送れなくても、点数の受け付けは止めない（送れなければ、次の読み書きのときに、もう一度送る）
+const DAY_MAX = 50000;   // 無料の Google アカウントの、1日の読み書きの上限。Google Workspace にしたら 500000 に直す
+const KAZU_HOZON = 1000;
+function kazuNow_() {
+  let q = null;
+  try { q = JSON.parse(CacheService.getScriptCache().get('Q') || get_('Q') || 'null'); } catch (e) {}
+  return q && Date.now() - q.t < 864e5 ? q : { t: Date.now(), n: 0, s: 0, m: 0 };
+}
+function kazu_() {
+  try {
+    const q = kazuNow_(), m = q.m;
+    q.n += OPS;
+    if (!m && q.n >= DAY_MAX / 2) { try { mail_(q, false); q.m = 1; } catch (e) {} }
+    if (q.m !== m || q.n - q.s >= KAZU_HOZON) { q.s = ++q.n; set_('Q', JSON.stringify(q)); }
+    CacheService.getScriptCache().put('Q', JSON.stringify(q), 21600);   // 6時間（置ける一番長い時間）
+  } catch (e) {}
+  OPS = 0;
+}
+function mail_(q, shiken) {
+  const f = function (n) { return String(n).replace(/\B(?=(\d{3})+$)/g, ','); };
+  const h = function (t) { return Utilities.formatDate(new Date(t), 'Asia/Tokyo', 'M月d日 HH:mm'); };
+  MailApp.sendEmail(Session.getEffectiveUser().getEmail(), (shiken ? '【試し】' : '') + '点数の読み書きが、1日の上限の半分を過ぎました（Halu雀・Halu杯）', [
+    (shiken ? 'これは試しのメールです。半分を過ぎたときは、次の文が届きます。\n\n' : '') + '点数の読み書きが、1日の上限の半分を過ぎました。',
+    '',
+    'いまの回数: 約' + f(q.n) + '回（上限は' + f(DAY_MAX) + '回）',
+    '数え始め: ' + h(q.t),
+    '回数が戻る目安: ' + h(q.t + 864e5),
+    '',
+    '上限を超えると、回数が戻るまで、Halu雀もHalu杯も点数を読み書きできません。',
+    'この知らせは、24時間に1回だけ届きます。',
+    '',
+    '何日も届くときは、Google Workspace（1日500,000回）と、応援の欄の表示を考える時期です。'
+  ].join('\n'));
+}
 
 function out_(o) {
   return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
@@ -116,6 +156,7 @@ function withLock_(fn) {
     snap_();
     return fn();
   } finally {
+    kazu_();
     SNAP = null;
     lock.releaseLock();
   }
@@ -127,8 +168,9 @@ function doGet(e) {
   if (!KAI_RE.test(kai)) return out_({ ok: false, error: 'kai' });
   snap_();
   try {
-    return out_({ ok: true, data: data_(kai) });
+    return out_({ ok: true, data: data_(kai), ver: VER });
   } finally {
+    kazu_();
     SNAP = null;
   }
 }
@@ -321,7 +363,14 @@ function kuji_(kai, date, n4) {
 
 // ---- ここから下はエディタで動かす（受け口からは呼べない） ----
 
-// 置いてある回の一覧（点数の卓数・名簿の人数・最終更新）をログに出す
+// 試しのメールを1通、自分に送る。メールの送信と、自分のメールアドレスの参照の許可は、これを動かしたときに聞かれる＝新しいバージョンをデプロイする前に、1回動かす
+function testMail() {
+  snap_();
+  try { mail_(kazuNow_(), true); } finally { SNAP = null; }
+  Logger.log('試しのメールを送りました。自分の受信トレイを見てください');
+}
+
+// 置いてある回の一覧（点数の卓数・名簿の人数・最終更新）と、保存領域の使用量・1日の読み書きの回数をログに出す
 function listKai() {
   snap_();
   try {
@@ -343,6 +392,7 @@ function listKai() {
     });
     Logger.log(JSON.stringify(kais, null, 1));
     Logger.log('保存領域の使用: 約' + Math.round(JSON.stringify(SNAP).length / 1024) + 'KB / 500KB');
+    Logger.log('1日の読み書き: 約' + kazuNow_().n + '回 / ' + DAY_MAX + '回');
   } finally {
     SNAP = null;
   }

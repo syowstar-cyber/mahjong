@@ -555,7 +555,7 @@ const needPart = (src, name) => PARTS[name] || (PARTS[name] = new Promise(ok => 
 }));
 const needSettei = c => c.settei !== true ? Promise.resolve(true) : needPart('../settei.js?v=7', 'SETTEI');
 // 記録ごとに回を分ける会（taikai.json の heya。2026-12-24 Halu雀）だけ、その部品（heya.js）も読み込む。4ページとも同じ
-const needHeya = async () => (await Promise.all([needPart('../settei.js?v=7', 'SETTEI'), needPart('../heya.js?v=8', 'HEYA')])).every(Boolean);
+const needHeya = async () => (await Promise.all([needPart('../settei.js?v=7', 'SETTEI'), needPart('../heya.js?v=9', 'HEYA')])).every(Boolean);
 const bare = () => document.documentElement.classList.remove('mada');
 // 返し以上の人数で順位点が変わるとき（uma が表）は、その人数の行を使う。表にない人数は "1" の行。c＝その半荘に使う数字（cfgAt）
 function umaFor(raws, c) {
@@ -1289,8 +1289,8 @@ $('qsend').addEventListener('click', async () => {
     if (!j.ok) {
       // 断られたときは、ほかの端末が先に送っている＝画面が古い。打ちかけの欄を捨てて、最新の状態を出し直す
       if (j.error === 'dup') { if (j.data) { EDITING = false; render(j.data); } say('qmsg', (j.players || []).map(dn).join('・') + ' は、この半荘のほかの卓にもう入っています。半荘と卓を確かめてください', false); return; }
-      // 運営用ページで、この半荘が確定された後（画面が古い）。最新の状態を出し直す
-      if (j.error === 'locked') { if (j.data) { EDITING = false; render(j.data); } say('qmsg', LOCKED_TEXT, false); return; }
+      // 運営用ページで、この半荘が確定された後（画面が古い）。最新の状態を出し直す。Halu雀は、送っている間にほかの端末で完了されたとき（知らせてから、結果へ移る）
+      if (j.error === 'locked') { if (CFG.heya && j.data && HEYA.sumi(CFG, j.data, 'いま入れた点数は、送っていません。')) return; if (j.data) { EDITING = false; render(j.data); } say('qmsg', LOCKED_TEXT, false); return; }
       say('qmsg', ERR[j.error] || SEND_NG(), false); return;
     }
     const tl = whereText(r, t);
@@ -1306,7 +1306,7 @@ $('qclear').addEventListener('click', async () => {
   if (!confirm(whereText(r, t) + 'の点数を取り消しますか？')) return;
   BTNS().forEach(b => { b.disabled = true; });
   try {
-    if (CFG.heya) {   // 画面は自分では新しくならないので、読み直して、出していた点数のままのときだけ取り消す
+    if (CFG.heya) {   // 画面が古いことがあるので、読み直して、出していた点数のままのときだけ取り消す
       const of = () => { const x = recOf(r, t); return x ? JSON.stringify([x.p, x.raw]) : ''; }, was = of();
       say('qmsg', '確かめています…', true);
       const d = await SETTEI.get(CFG);
@@ -1316,7 +1316,7 @@ $('qclear').addEventListener('click', async () => {
       if (of() !== was) { say('qmsg', roundLabel(r) + (of() ? 'の点数は、ほかの端末で直されていました。確かめてから、もう一度押してください' : 'の点数は、もう取り消されています'), false); return; }
     }
     const j = await post({ action: 'clear', kai: CFG.kai, round: r, table: Number(t) }).catch(() => ({ ok: false, error: 'net' }));
-    if (!j.ok && j.error === 'locked') { if (j.data) { EDITING = false; render(j.data); } say('qmsg', LOCKED_TEXT, false); return; }
+    if (!j.ok && j.error === 'locked') { if (CFG.heya && j.data && HEYA.sumi(CFG, j.data, '点数は、取り消していません。')) return; if (j.data) { EDITING = false; render(j.data); } say('qmsg', LOCKED_TEXT, false); return; }
     if (!j.ok) { say('qmsg', ERR[j.error] || '取り消しに失敗しました。少し待ってから、もう一度押してください', false); return; }
     EDITING = false; if (jiyu()) QROUND_TOUCHED = false;
     render(j.data); say('qmsg', (solo() ? roundLabel(r) + 'の点数を' : '') + '取り消しました', true);
@@ -1573,7 +1573,7 @@ async function load() {
   const ng = t => { $('updated').textContent = t; if (CFG.heya) HEYA.miss(); API_NG = true; if ((phShown() || (jiyu() && !LOADED)) && !EDITING) fillSeats(); };
   try {
     const j = await getApi(API + '?kai=' + encodeURIComponent(CFG.kai));
-    if (j.ok && j.data && j.data.kai === CFG.kai) { API_NG = false; render(j.data); }
+    if (j.ok && j.data && j.data.kai === CFG.kai) { API_NG = false; if (!(CFG.heya && (HEYA.osite() || (DATA && DATA.updated > j.data.updated)))) render(j.data); }   // Halu雀: 読んでいる間に送った点数の返事の方が新しければ、古い中身で戻さない。ボタンの処理の途中なら、その処理が自分で読み直すので使わない
     else ng('読み込みに失敗しました（' + (j.error || '保存先') + '）');
   } catch (e) { ng('読み込みに失敗しました（通信）'); }
   clearTimeout(timer);
@@ -1601,7 +1601,7 @@ load();
 // ホーム画面のアプリ用の読み込みの手伝い（kai/sw.js）。試験の写しでは使わない
 if ('serviceWorker' in navigator && window.KAI_CONF_DIR === undefined) navigator.serviceWorker.register('../sw.js', { scope: '../' }).catch(() => {});
 // 自動更新は、画面に出ているときだけ2分ごと（受け口の読み取りは1日の回数に上限があるため。第20回と同じ）。裏から戻ったときは、1分以上たっていれば読み直す。
-// Halu雀は、自動では読み直さない（主催 2026-12-27「ハル雀の自動更新は停止」）。戻ったときと「最新に更新」は、heya.js の「読み直し」
+// Halu雀の読み直し（自動・戻ったとき・「最新に更新」）は、heya.js の「読み直し」
 const JIDO = n => !document.hidden && Date.now() - LAST_LOAD >= n && !(CFG && CFG.heya);
 setInterval(() => { if (JIDO(120000)) load(); }, 15000);
 document.addEventListener('visibilitychange', () => { if (JIDO(60000)) load(); });

@@ -394,7 +394,7 @@ const needPart = (src, name) => PARTS[name] || (PARTS[name] = new Promise(ok => 
 }));
 const needSettei = c => c.settei !== true ? Promise.resolve(true) : needPart('settei.js?v=7', 'SETTEI');
 // 記録ごとに回を分ける会（taikai.json の heya。2026-12-24 Halu雀）だけ、その部品（heya.js）も読み込む。4ページとも同じ
-const needHeya = async () => (await Promise.all([needPart('settei.js?v=7', 'SETTEI'), needPart('heya.js?v=8', 'HEYA')])).every(Boolean);
+const needHeya = async () => (await Promise.all([needPart('settei.js?v=7', 'SETTEI'), needPart('heya.js?v=9', 'HEYA')])).every(Boolean);
 const bare = () => document.documentElement.classList.remove('mada');
 // ---- 半荘の数を決めない会（taikai.json の jiyu が true。2026-12-23 早川麻雀研究会「4人で半日するので、何回も半荘を登録できるように」） ----
 // 1卓の人数だけで打ち、終わるたびに次の半荘を入れる。prelim は入れられる上限（受け口は20まで）。
@@ -1524,7 +1524,7 @@ load();
 // 当日は、いまの行の色を1分ごとに動かす
 setInterval(() => { if (CFG) renderSched(); }, 60000);
 // 開催日は、画面に出ているときだけ2分ごとに読み直す（決勝ラインと「次は」を新しくする。受け口の読み取りは1日の回数に上限があるため、点数入力ページと同じ間隔で、ほかの日は読み直さない）。
-// Halu雀は、自動では読み直さない（主催 2026-12-27「ハル雀の自動更新は停止」）。記録のページの読み直しは、戻ったときも heya.js の「読み直し」
+// Halu雀の記録のページの読み直し（自動・戻ったとき・「最新に更新」）は、heya.js の「読み直し」。Halu雀のトップの一覧は、自動では読み直さない
 setInterval(() => { if (CFG && !CFG.heya && CFG.date === today() && !document.hidden && Date.now() - LAST_LOAD >= 120000) load(); }, 15000);
 // ホーム画面のアプリ用の読み込みの手伝い（kai/sw.js）。試験の写しでは使わない
 if ('serviceWorker' in navigator && window.KAI_CONF_DIR === undefined) navigator.serviceWorker.register('sw.js').catch(() => {});

@@ -66,6 +66,11 @@ details.ph{margin:14px 0 0}details.ph .ho{background:var(--card2)}
 .oth div{display:grid;grid-template-columns:5.2em minmax(0,1fr);gap:0 10px;padding:10px 14px}.oth div+div{border-top:1px solid var(--line)}
 .oth dt{font-weight:700}.oth dd{margin:0;text-wrap:pretty}
 .go{display:flex;align-items:center;justify-content:center;min-height:60px;margin:36px 0 0;padding:8px 14px;border-radius:10px;background:var(--accent);color:var(--accent-fg);font-size:1.25rem;font-weight:700;text-decoration:none}
+/* 応援の欄。#ouen には display を付けない（付けると hidden が効かない） */
+#ouen{margin:28px 0 0;padding:14px;border:2px solid var(--accent);border-radius:12px;background:var(--card)}
+#ouen h2{margin:0;font-size:1.1875rem}
+#ouen a{display:flex;align-items:center;justify-content:center;gap:6px;min-height:52px;margin:12px 0;padding:6px;border:1px solid var(--field);border-radius:8px;color:var(--fg);font-weight:700;line-height:1.4;text-decoration:none}
+#ouen .note{margin:0;color:var(--muted)}
 /* 広い画面では、写しの右に説明を並べる */
 @media (min-width:660px){.duo{display:grid;grid-template-columns:354px minmax(0,1fr);gap:0 24px;align-items:start}.duo .shot{margin:14px 0 10px}.duo>.te{margin-top:14px}details .duo{grid-template-columns:300px minmax(0,1fr)}}
 @media (max-width:319px){.oth div{grid-template-columns:1fr}.ho{padding-left:28px}}
@@ -133,7 +138,7 @@ details.ph{margin:14px 0 0}details.ph .ho{background:var(--card2)}
       <figure class="shot"><img src="manual/who.webp?v=1" width="348" height="486" alt="「あなたは、どなたですか？」の画面。4人の名前のボタンに、2の番号が付いている。" loading="lazy"></figure>
       <ol class="te" style="--s:1">
         <li><div>自分の名前を押します。最後に、この名前で点数を承認します。</div></li>
-        <li><div>ルールが決まったら、<b>「点数の画面へ進む」</b>を押します。</div></li>
+        <li><div>ルールが決まると、点数の画面に変わります。変わらないときは、<b>「点数の画面へ進む」</b>を押します。</div></li>
       </ol>
     </div>
     <ul class="ho"><li>打たない人は、<b>「メンバーではない（見るだけ）」</b>を押すと、見るだけで入れます。</li></ul>
@@ -153,7 +158,7 @@ details.ph{margin:14px 0 0}details.ph .ho{background:var(--card2)}
       </ol>
     </div>
     <ul class="ho">
-      <li>決まったことを、ほかの人に伝えてください。ほかの人は<b>「点数の画面へ進む」</b>を押します。</li>
+      <li>決まると、ほかの人のスマホも、点数の画面に変わります。</li>
       <li>まだ入っていない人がいても、先に進めます。</li>
       <li>始めた後でも、<b>「ルール」</b>のページで変えられます。</li>
     </ul>
@@ -173,7 +178,7 @@ details.ph{margin:14px 0 0}details.ph .ho{background:var(--card2)}
     <div class="duo">
       <figure class="shot"><img src="manual/kou.webp?v=1" width="348" height="221" alt="点数入力の画面の上。「点数の報告」の右の「最新に更新」のボタンに、4の番号が付いている。" loading="lazy"></figure>
       <ol class="te" style="--s:3">
-        <li><div>ほかの人が送った点数は、<b>「最新に更新」</b>を押すと出ます。画面は、自分では新しくなりません。</div></li>
+        <li><div>ほかの人が送った点数は、30秒ほど待つと出ます。すぐに見たいときは、<b>「最新に更新」</b>を押します。</div></li>
       </ol>
     </div>
     <ul class="ho">
@@ -206,7 +211,7 @@ details.ph{margin:14px 0 0}details.ph .ho{background:var(--card2)}
       <ol class="te">
         <li><div>点数入力の画面の下にある<b>「完了して、本日の結果を見る」</b>を押します。</div></li>
         <li><div>確かめの文が出たら、「OK」を押します。</div></li>
-        <li><div>ほかの人は、<b>「最新に更新」</b>を押すと、結果の画面になります。</div></li>
+        <li><div>ほかの人の画面も、30秒ほどで結果に変わります。</div></li>
       </ol>
     </div>
     <ul class="ho"><li>チップありのときは、先に<b>「チップの枚数を入れる（最後に1回）」</b>へ枚数を入れます。</li></ul>
@@ -231,7 +236,7 @@ details.ph{margin:14px 0 0}details.ph .ho{background:var(--card2)}
     <ul class="ho">
       <li><b>全員が承認した後は、直すことも消すこともできません。</b>先に点数をよく見てください。</li>
       <li>点数が違うときは、承認しないで<b>「点数が違うので直す」</b>を押します。</li>
-      <li>だれが承認したかは、<b>「最新に更新」</b>を押すと分かります。</li>
+      <li>ほかの人が承認すると、自動で画面に出ます。</li>
       <li>スマホがない人の分は、<b>「スマホがない人の分を承認する」</b>から、ほかの人が押せます。</li>
     </ul>
   </section>
@@ -244,7 +249,8 @@ details.ph{margin:14px 0 0}details.ph .ho{background:var(--card2)}
       <figure class="shot"><img src="manual/tuz.webp?v=1" width="348" height="306" alt="トップの「続いている記録」。「4人麻雀の続きを開く」のボタンが出ている。" loading="lazy"></figure>
     </div></details>
     <details><summary>ほかの人が<wbr>入れた点数が<wbr>出ない</summary><div>
-      <p><b>「最新に更新」</b>を押します。押すまでは、前に読んだときの画面のままです。</p>
+      <p><b>「最新に更新」</b>を押します。</p>
+      <p>ふだんは、30秒ごとに自動で新しくなります。3時間、画面に触らず点数も変わらないと、自動の更新は止まります。触ると、また動きます。</p>
       <p>ページを開き直したときと、ほかのアプリから戻ったときにも、新しくなります。</p>
     </div></details>
     <details><summary>間違えた点数を<wbr>送った</summary><div>
@@ -307,6 +313,13 @@ details.ph{margin:14px 0 0}details.ph .ho{background:var(--card2)}
   </main>
   <a class="go" href="../../?g=halujan">トップへもどる</a>
   <a class="top" href="#nagare" title="全体の流れへ">↑</a>
+  <!-- 応援の欄。主催が言うまで表示しない（hidden。2026-12-27）。決まりは kai/README.md の「応援の欄」 -->
+  <section id="ouen" hidden>
+    <h2>Halu雀を応援する</h2>
+    <p>Halu雀は無料で使えます。作り続けるための応援を受け付けています。</p>
+    <a href="https://ofuse.me/135f567d?openExternalBrowser=1" target="_blank" rel="noopener">応援のページを開く<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg></a>
+    <p class="note">外部のサービス（OFUSE）が開きます。登録はいりません。応援しなくても、使える機能は同じです。</p>
+  </section>
   <footer class="copy" style="margin:28px 0 0;text-align:center;font-size:1rem;line-height:1.6;color:var(--muted,#5f6368)"><span style="display:inline-block">© 2026 syowstar-cyber</span>　<span style="display:inline-block">無断での転載・利用はご遠慮ください</span></footer>
 </div>
 <script>
