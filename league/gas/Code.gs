@@ -227,8 +227,10 @@ function purgeSeason() {
   Logger.log(PURGE + ' を消しました（' + keys.length + '項目）');
 }
 
-// 全部を消す（すべてのシーズンと送信履歴）
+// 全部を消す（すべてのシーズンと送信履歴）。元に戻せないので、RESET に「全部消す」と入れて保存してから動かしたときだけ消す（エディタの関数の欄で押し間違えても、消えないように。2026-12-27。終わったら '' に戻す）
+const RESET = '';
 function resetAll() {
+  if (RESET !== '全部消す') { Logger.log('何も消していません。全部を消すときは、RESET に「全部消す」と入れて保存し、もう一度実行してください。'); return; }
   PropertiesService.getScriptProperties().deleteAllProperties();
-  Logger.log('全部を消しました');
+  Logger.log('全部を消しました。RESET を空に戻して、保存してください。');
 }
