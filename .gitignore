@@ -1,1 +1,3 @@
 .work/
+# この端末だけの Claude Code の設定（許可の一覧）。GitHub に出さない
+.claude/settings.local.json
