@@ -559,11 +559,12 @@ window.HEYA = (() => {
     const ns = [...new Set(ks.flatMap(k => DS[k] ? names(DS[k], info(k).mode) : []))];
     if (ns.length) { ls.set('names', ns.slice(0, 12)); past(); }   // 一覧の記録の名前だけにする（直した名前の、直す前の形を残さない）
   }
+  const rkNow = () => prelimStats().map(x => ({ rank: x.rank, name: dn(x.p), pt: fpt(x.total), neg: x.total < 0 }));   // いまの合計の順位（ページの計算をそのまま使う）
   // 記録1つの順位。計算はトップのページ（index.html の prelimStats）を、その記録の中身で使う（k のないトップでは、ほかに使っていない変数）
   function ranks(rc, d) {
     CFG = rc; MODE = rc.mode; OKA = (rc.return - rc.start) * MODE / 100; PRELIM = []; FINALS = []; LOCKED = []; KUMI0 = null; KATA = null;
     useData(d);
-    const n = cols().length, r = { n, rk: n ? prelimStats().map(x => ({ rank: x.rank, name: dn(x.p), pt: fpt(x.total), neg: x.total < 0 })) : [] };
+    const n = cols().length, r = { n, rk: n ? rkNow() : [] };
     CFG = null; DATA = null; ROSTER = {}; DATA_ST = 'wait';
     return r;
   }
@@ -571,11 +572,20 @@ window.HEYA = (() => {
   function draw() {
     if (!LIST) return;   // 元に戻した後の、読み直しを待つ間
     // now＝続いている記録（1日の間。承認を待つ間も）、mada＝日がたっても正式になっていない記録、old＝これまでの記録（全員が承認した記録と、まだ読めていない記録）
-    const now = [], mada = [], old = [];
+    // mi＝「完了」を押さないまま日が変わった記録（いちばん新しい1つだけ）。トップの一番上に、終わらせるボタンと、続きを入れるボタンを出す。
+    // 出すのは、その記録に名前を選んで入った端末だけ（2027-01-02 主催「新しく使う人には意味のない表示」）。ほかの端末では、now か mada に出る
+    // 日をまたいで打つ会があるので、次の日は、最後に何かを書いてから6時間たってから出す（それまでは「続いている記録」）
+    const now = [], mada = [], old = [], mi = [], kire = d => Date.now() - Date.parse(String(d.updated).replace(' ', 'T') + '+09:00') >= 216e5;
     LIST.slice(0, MAX).forEach(k => {
       const i = info(k), m = i.mode, d = DS[k], rc = conf(C, k), st = d ? state(rc, d) : d === null ? 'ng' : 'yomi', day = i.md + '（' + i.w + '）', near = ago(k) <= 1;
       if (st === 'nai' || (st === 'mae' && !near) || (st === 'yomi' && near)) return;   // やめた記録・始めないまま日がたった記録と、どの欄に出すか分からない間は出さない
       const r = d ? ranks(rc, d) : { n: 0, rk: [] }, left = st === 'owari' ? yet(d, m) : [], me = d ? mine(d, m, k) : '', wait = left.length ? '承認がまだ: ' + left.map(p => esc(nmOf(d, p))).join('・') : '';
+      if (st === 'naka' && r.n && me && me !== 'P0' && !mi.length && (!near || (ago(k) === 1 && kire(d)))) {
+        const to = esc(url('score/', k));
+        mi.push('<div class="hy-box hy-mi"><p class="hy-rh"><b>' + day + '</b><span>' + m + '人麻雀・' + r.n + '半荘まで</span></p><p class="hy-p">' + names(d, m).map(esc).join('・') + '</p><p class="hy-msg ng">「完了」が、まだ押されていません。</p>'
+          + '<a class="hy-go" href="' + to + '#owari">この記録を<wbr>終わらせる</a><a class="hy-b" href="' + to + '">続きの点数を<wbr>入れる</a></div>');
+        return;
+      }
       if (near && (st === 'mae' || st === 'naka' || wait)) {
         now.push('<a class="hy-live" href="' + esc(st === 'mae' ? url('', k) + '#qr' : url(st === 'naka' && me ? 'score/' : '', k)) + '"><span class="big">' + (!wait ? m + '人麻雀の続きを開く →' : me && !left.includes(me) ? '承認を待っています →' : '点数を承認する →') + '</span><span>' + day + ' ' + i.time + 'から・'
           + (wait ? r.n + '半荘' : st === 'mae' ? 'ルールを決める前' : r.n ? r.n + '半荘まで入力済み' : 'まだ点数なし') + '</span><span>' + (wait || names(d, m).map(esc).join('・')) + '</span></a>');
@@ -585,7 +595,7 @@ window.HEYA = (() => {
     });
     const z = $('hy-mada'), g = mada.length ? '<h2>正式になっていない記録</h2>' + mada.join('') : '';
     if (z.dataset.v !== g) { z.dataset.v = g; z.innerHTML = g; }
-    const el = $('hy-now'), h = now.length ? '<h2>続いている記録</h2>' + now.join('') : '', more = LIST.length - MAX;
+    const el = $('hy-now'), h = (now.length ? '<h2>続いている記録</h2>' + now.join('') : '') + (mi.length ? '<h2>まだ終わっていない記録</h2>' + mi.join('') : ''), more = LIST.length - MAX;
     // 名前を打っている間に上の欄が出たときは、打っている欄が動かないように、増えた分だけ画面を送る
     if (el.dataset.v !== h) { const a = document.activeElement, t = a && a.closest && a.closest('#hy-new') ? a.getBoundingClientRect().top : null; el.dataset.v = h; el.innerHTML = h; if (t !== null) scrollBy({ top: a.getBoundingClientRect().top - t, behavior: 'instant' }); }
     const l = (old.join('') || '<p class="hy-note">全員が点数を承認した記録が、ここに残ります。</p>') + (more > 0 ? '<button type="button" class="hy-b hy-more">もっと見る（あと' + more + '件）</button>' : '')
@@ -618,7 +628,7 @@ window.HEYA = (() => {
     if (!END) {
       END = document.createElement('section'); END.id = 'hy-end'; END.className = 'hy-box';
       END.innerHTML = '<p class="hy-lab">全部の半荘が終わったら</p><button type="button" class="hy-go">完了して、<wbr>本日の結果を見る</button><p class="hy-msg" role="alert"></p>';
-      END.querySelector('button').addEventListener('click', finish);
+      END.querySelector('button').addEventListener('click', () => owaru(''));
       INN = document.createElement('details'); INN.id = 'hy-in'; INN.className = 'hy-d';
       INN.innerHTML = '<summary><span>QRを出す・名前を直す<span class="hy-cnt"></span></span></summary><div><p class="hy-p">スマホのカメラで読むと、この記録に入れます。</p>' + qrHtml
         + '<p class="hy-lab">入室した人</p><ul class="hy-mem"></ul><div class="hy-whs"></div><button type="button" class="hy-b hy-re"></button><div id="hy-nmb"></div></div>';
@@ -634,6 +644,9 @@ window.HEYA = (() => {
     // 点数が入ったら「完了」、1つもない間は「やめる」
     END.hidden = !SETTEI.done(d).length; STOP.hidden = !END.hidden;
     inPut(d);
+    if (STEP) atoPut();
+    // トップの「この記録を終わらせる」から来たとき。開き直しても、また出ないように、印は外す
+    else if (location.hash === '#owari') { history.replaceState(null, '', location.pathname + location.search); if (!END.hidden) owaru(''); }
   }
   // 入室した人と、この端末の人を選ぶ所（PICK＝名前のボタンを出しているか）。この端末の人の入室の印がまだなら、付ける
   let PICK = false;
@@ -650,20 +663,65 @@ window.HEYA = (() => {
     nmKeys(el); el.dataset.n = names(DATA, CFG.mode).join('\n');
     el.querySelector('button').addEventListener('click', async () => { const d = await rename(CFG, el); if (d) { render(d); say(el, '✓ 名前を直しました。', true); } });
   }
-  async function finish() {
-    // ほかの端末で入れた半荘があるか、もう完了していることがあるので、読み直した中身で確かめてもらう
-    busy(END, true); say(END, '最新の点数を確かめています…', true);
+
+  // ---- 点数を送った直後と、終わるときの画面（2027-01-02 主催「うん、この形で作って」。1半荘を送った後、「完了」を押さないまま止まった記録があったため） ----
+  // STEP: ato＝続けるか、ここで終わるかを選ぶ（点数を送った端末にだけ出す）、chip＝チップの枚数を入れる（チップありだけ）、kaku＝最後の確かめ、''＝出していない。
+  // 出している間は、点数の欄と集計を隠す（消さないので、打ちかけの点数は残る）。MAE＝「戻る」で戻る所（ato か ''）、SENT＝送れた知らせ、KM＝最後の確かめに出ている中身の目印
+  let ATO = null, STEP = '', MAE = '', SENT = '', KM = '';
+  const sent = t => { SENT = t; step('ato'); };
+  const owaru = m => { MAE = m; if (SETTEI.chip(CFG, ROSTER).on) step('chip'); else kaku(m ? ATO : END); };
+  function step(s) {
+    const box = $('chipbox'), root = document.documentElement;
+    if (!ATO) { ATO = document.createElement('section'); ATO.id = 'hy-ato'; $('entry').prepend(ATO); }
+    if (box && ATO.contains(box)) { CHIPBOX.fin(null); box.open = false; END.before(box); }   // チップの欄は、元の所から借りている
+    STEP = s; ATO.hidden = !s; root.classList.toggle('hy-ow', !!s);
+    if (!s) { ATO.innerHTML = ''; ($('h2entry').closest('.hy-hr') || $('h2entry')).scrollIntoView(); return; }
+    const on = (q, f) => ATO.querySelector(q).addEventListener('click', f), msg = '<p class="hy-msg" role="alert"></p>', back = '<button type="button" class="hy-b hy-bk">戻る</button>';
+    ATO.innerHTML = s === 'ato' ? '<h2 tabindex="-1" class="hy-ok">✓ ' + esc(SENT) + '</h2><div class="hy-box"><p class="hy-lab hy-t"></p><div class="hy-rs"></div></div><div class="hy-box hy-q"><p class="hy-lab">このあと、どうしますか？</p><button type="button" class="hy-go hy-nx"></button><button type="button" class="hy-go hy-ed">今日はここで<wbr>終わる</button>' + msg + '</div>'
+      : s === 'chip' ? '<h2 tabindex="-1">終わる前に、<wbr>チップを数える</h2><div class="hy-cb"></div><button type="button" class="hy-b hy-no">チップを足さずに<wbr>終わる</button>' + back + msg
+      : '<h2 tabindex="-1" class="hy-h"></h2><div class="hy-box"><p class="hy-lab hy-t"></p><div class="hy-rs"></div></div><p class="hy-c"></p><p class="hy-p">次の画面で' + CFG.mode + '人全員が承認すると、正式な記録になります。それまでは、続きに戻せます。</p>' + msg + '<button type="button" class="hy-go">完了して、<wbr>本日の結果を見る</button>' + back;
+    if (s === 'ato') { on('.hy-nx', () => step('')); on('.hy-ed', () => owaru('ato')); }
+    if (s === 'chip') {
+      ATO.querySelector('.hy-cb').append(box); box.open = true;
+      CHIPBOX.fin(ok => ok ? step('kaku') : kaku(ATO));   // 送れたときの返事は、いちばん新しい中身
+      on('.hy-no', () => kaku(ATO)); on('.hy-bk', () => step(MAE));
+    }
+    if (s === 'kaku') { on('.hy-go', finish); on('.hy-bk', () => step(SETTEI.chip(CFG, ROSTER).on ? 'chip' : MAE)); }
+    atoPut();
+    if (STEP !== s) return;
+    ATO.scrollIntoView(); ATO.querySelector('h2').focus({ preventScroll: true });
+  }
+  // 出ている画面の中身だけを、いまの点数に合わせる（受け口を読むたびに呼ぶ）
+  function atoPut() {
+    const n = cols().length, k = SETTEI.chip(CFG, ROSTER), nx = nextRound(), put = (q, h) => { const e = ATO.querySelector(q); if (e.dataset.v !== h) { e.dataset.v = h; e.innerHTML = h; } };
+    if (!n) return step('');   // ほかの端末で、点数が取り消された
+    if (STEP === 'chip') { if (!k.on) return step('kaku'); ATO.querySelector('.hy-no').hidden = !!k.end; return; }   // ほかの端末で、チップが「なし」になった
+    put('.hy-rs', rows({ rk: rkNow() }));
+    if (STEP === 'ato') { put('.hy-t', 'いまの合計（' + n + '半荘）'); ATO.querySelector('.hy-nx').hidden = !nx; put('.hy-nx', '続けて<wbr>' + nx + '半荘目を打つ'); return; }
+    KM = mark(DATA, CFG.mode);
+    put('.hy-h', n + '半荘で<wbr>終わります');
+    put('.hy-t', (!k.on ? '合計' : k.end ? 'チップを足した合計' : 'チップを足していない合計') + (SETTEI.hasu(ROSTER) === 2 ? '<wbr>（次の画面で、五捨六入します）' : ''));
+    put('.hy-c', EDITING && !untouched() ? '【注意】' + $('qround').value + '半荘目に、まだ送っていない点数があります。' : '');
+  }
+  // 最後の確かめを出す。ほかの端末で入れた半荘があるか、もう完了していることがあるので、読み直してから出す
+  async function kaku(el) {
+    busy(el, true); say(el, '最新の点数を確かめています…', true);
     const d = await SETTEI.get(CFG);
-    busy(END, false); say(END, d ? '' : NG, false);
+    busy(el, false); say(el, d ? '' : NG, false);
     if (!d) return;
     render(d);
-    if (state(CFG, d) !== 'naka' || !SETTEI.done(d).length) return;
-    const rk = prelimStats(), w = rk.filter(x => x.rank === 1), k = SETTEI.chip(CFG, ROSTER), n = cols().length;
-    const ask = [n + '半荘で終わりにして、本日の結果を出します。', '・いまの1位 ' + w.map(x => dn(x.p)).join('・') + ' ' + fpt(w[0].total), EDITING && !untouched() ? '【注意】' + $('qround').value + '半荘目に、まだ送っていない点数があります。' : '', k.on && !k.end ? '【注意】チップの枚数が、まだ入っていません。' : '', SETTEI.hasu(ROSTER) === 2 ? '・合計は、五捨六入して出します。' : '', '・次の画面で' + CFG.mode + '人全員が承認すると、正式な記録になります。', '全員が承認するまでは、続きに戻せます。よいですか？'].filter(Boolean).join('\n');
-    if (!confirm(ask)) return;
-    busy(END, true); say(END, '結果を出しています…', true);
+    if (state(CFG, d) === 'naka' && SETTEI.done(d).length) step('kaku');
+  }
+  async function finish() {
+    const k = KM;   // 押したときに出ていた中身。読み直した中身と違えば、完了しないで、新しい中身を見てもらう
+    busy(ATO, true); say(ATO, '結果を出しています…', true);
+    const d = await SETTEI.get(CFG);
+    if (!d) { busy(ATO, false); say(ATO, NG, false); return; }
+    render(d);
+    if (state(CFG, d) !== 'naka' || STEP !== 'kaku') return;
+    if (mark(d, CFG.mode) !== k) { busy(ATO, false); say(ATO, 'ほかの端末で、点数か設定が変わりました。確かめて、もう一度押してください。', false); return; }
     const j = await SETTEI.post(CFG, { action: 'lock', rounds: seq(CFG.prelim).map(i => String(i + 1)), on: true });
-    if (!good(j)) { busy(END, false); say(END, NG, false); return; }
+    if (!good(j)) { busy(ATO, false); say(ATO, NG, false); return; }
     keep(K, CFG, j.data);
     if (!await ixPut(K, K)) ls.set('reg', K);   // 一覧にまだなければ（作った端末が閉じたときなど）、ここで置く
     go(url('', K));
@@ -865,6 +923,13 @@ html .hy-d.hy-d>summary{min-height:52px;margin:0;padding:8px 12px;font-size:1.06
 #hy-stop .hy-b{margin-top:0}
 /* 完了は1日に1回だけ。何度も押す「送信する」と見分けがつくように、白地にする */
 #hy-end .hy-go{margin-top:0;border:2px solid var(--accent);background:#fff;color:var(--accent)}
+/* 点数を送った直後と、終わるときの画面。出している間は、点数の欄と集計を隠す */
+html.hy-ow #entry>:not(#hy-ato),html.hy-ow #entry~*{display:none!important}
+#hy-ato[hidden],#hy-ato button[hidden]{display:none}#hy-ato h2{margin-top:8px;outline:0;text-wrap:balance}#hy-ato .hy-ok{color:var(--ok)}#hy-ato .hy-lab{margin-top:0}#hy-ato .hy-r:first-child{border-top:0}
+#hy-ato .hy-q{border:2px solid var(--accent)}#hy-ato .hy-q .hy-lab{margin-bottom:0;font-size:1.25rem}#hy-ato .hy-ed{border:2px solid var(--accent);background:#fff;color:var(--accent)}
+#hy-ato .hy-c{margin:0 0 12px;color:var(--ng);font-size:1.0625rem;font-weight:700;line-height:1.5}#hy-ato .hy-c:empty{display:none}
+#hy-ato #chipbox{margin:0}#hy-ato #chipbox>summary{display:none}
+.hy-mi{border:2px solid var(--ng)}.hy-mi .hy-rh{margin:0 0 2px}.hy-mi .hy-p,.hy-mi .hy-msg{margin:0}
 #hy-fin{margin-top:20px}
 #hy-seal{margin-top:14px}#hy-seal h2,#hy-seal .hy-hr{margin:0 0 6px}#hy-seal .hy-note{margin:4px 0 0}#hy-seal>.hy-p:last-child,#hy-seal .hy-d.hy-d{margin-bottom:0}
 /* 承認のボタンは、自分が承認するまで、画面の下に出しておく */
@@ -873,5 +938,5 @@ html .hy-d.hy-d>summary{min-height:52px;margin:0;padding:8px 12px;font-size:1.06
 .hy-st{margin:0;padding:12px 14px;border:2px solid var(--accent);border-radius:10px;background:var(--card);font-size:1.0625rem;font-weight:700;line-height:1.5;word-break:keep-all;overflow-wrap:anywhere}
 @media (max-width:319px){#hy-seal .hy-2{gap:0}.hy-box{padding:12px 10px}.hy-fix{margin:0 -10px;padding:14px 10px 10px}.hy-2{grid-template-columns:1fr;gap:0}html .hy-seg label{font-size:1.0625rem;gap:4px}}` }));
 
-  return { K, conf, doc, top, leave, still, score, kekka, me, yomu, miss, sumi, osite };
+  return { K, conf, doc, top, leave, still, score, sent, kekka, me, yomu, miss, sumi, osite };
 })();

@@ -570,16 +570,16 @@ html table.uk.uk tr{display:flex;flex-wrap:wrap}html table.uk.uk :is(th,td):is(t
   function chipBox(before, o) {
     const el = document.createElement('details'); el.id = 'chipbox'; el.className = 'card'; el.hidden = true;
     before.before(el);
-    let made = '', dirty = false;
+    let made = '', dirty = false, NEXT = null;   // NEXT＝終わるときの画面（heya.js の step）に置いている間、枚数が決まったら呼ぶ
     const $ = s => el.querySelector(s), ins = () => [...el.querySelectorAll('input')];
     const say = (t, ok) => { const m = $('.msg'); if (m) { m.textContent = t; m.className = 'msg ' + (ok ? 'ok' : 'ng'); } };
     const vals = () => ins().map(i => { const s = i.value.trim(), x = Number(s); return s === '' ? (i.validity.badInput ? NaN : null) : Number.isInteger(x) && x >= -999 && x <= 9999 ? x : NaN; });
     function build() {
       const c = o.cfg(), R = o.roster(), k = chip(c, R);
       made = JSON.stringify([k, seq(c.mode).map(i => nm(R, i)), c.sankaku]); dirty = false;
-      el.innerHTML = '<summary>' + (k.end ? 'チップの枚数（入力済み）' : 'チップの枚数を入れる（最後に1回）') + '</summary><p class="small cn">全部の半荘が終わったら、' + c.mode + '人の枚数を数えて入れます。1人' + k.start + '枚から始めて、1枚 ' + rateText(k) + ' です。</p>'
+      el.innerHTML = '<summary>' + (k.end ? 'チップの枚数（入力済み）' : 'チップの枚数を入れる（最後に1回）') + '</summary><p class="small cn"></p>'
         + seq(c.mode).map(i => '<div class="seat nw"><div class="nm">' + esc(nm(R, i)) + '</div><div class="in"><button type="button" class="sign" aria-label="マイナス" aria-pressed="false">−</button><input type="number" inputmode="numeric" step="1" min="-999" max="9999" placeholder="例 ' + k.start + '" aria-label="' + esc(nm(R, i)) + 'のチップの枚数"><span>枚</span></div><div class="pt"></div></div>').join('')
-        + '<div class="cs"><span></span><b></b></div><button type="button" class="primary">' + c.mode + '人分のチップを送信する' + (k.end ? '<span style="display:inline-block">（上書き）</span>' : '') + '</button><div class="msg" aria-live="polite"></div>'
+        + '<div class="cs"><span></span><b></b></div><button type="button" class="primary"></button><div class="msg" aria-live="polite"></div>'
         + (k.end ? '<div class="tools"><button type="button" class="ghost">チップの枚数を取り消す</button></div>' : '');
       ins().forEach((i, q) => {
         if (k.end) i.value = k.end[q];
@@ -600,7 +600,15 @@ html table.uk.uk tr{display:flex;flex-wrap:wrap}html table.uk.uk :is(th,td):is(t
       });
       $('.primary').addEventListener('click', send);
       if ($('.ghost')) $('.ghost').addEventListener('click', clear);
-      calc();
+      face(); calc();
+    }
+    // 置いている所に合わせた説明とボタンの文（打ちかけの枚数は変えない）
+    function face() {
+      const c = o.cfg(), k = chip(c, o.roster());
+      $('.cn').textContent = NEXT ? '1人' + k.start + '枚から始めて、1枚 ' + rateText(k) + ' です。' + (c.mode - 1) + '人入れると、残りの1人は自動で入ります。'
+        : '全部の半荘が終わったら、' + c.mode + '人の枚数を数えて入れます。1人' + k.start + '枚から始めて、1枚 ' + rateText(k) + ' です。';
+      $('.primary').innerHTML = NEXT ? '次へ' : c.mode + '人分のチップを送信する' + (k.end ? '<span style="display:inline-block">（上書き）</span>' : '');
+      if ($('.tools')) $('.tools').style.display = NEXT ? 'none' : '';
     }
     // 残る1人を、合計から出す（点数の欄の autoFill と同じ考え方）。1人分の欄に、増えた分のポイントを出す
     function calc(force) {
@@ -627,6 +635,7 @@ html table.uk.uk tr{display:flex;flex-wrap:wrap}html table.uk.uk :is(th,td):is(t
       if (v.some(Number.isNaN)) return say('枚数は、−999〜9999の整数で入れてください。', false);
       if (v.some(x => x === null)) return say(c.mode + '人全員の枚数を入れてください。', false);
       if (sum !== want && !confirm('枚数の合計が ' + sum + '枚です（' + want + '枚になるはず）。このまま送りますか？')) return say('送るのをやめました。枚数を確かめてください。', false);
+      if (NEXT && k.end && String(k.end) === String(v)) return NEXT(false);   // もう入っている枚数のまま進む（送らない）
       lock(true); say('送信中…', true);
       const d = await get(c);
       if (!d) { lock(false); return say(NG, false); }
@@ -637,6 +646,7 @@ html table.uk.uk tr{display:flex;flex-wrap:wrap}html table.uk.uk :is(th,td):is(t
       const j = await put(c, { [KAZU]: v.join(',') });
       if (!j || !j.ok || !j.data) { lock(false); return say((j && ERR[j.error]) || NG, false); }
       back(j.data, c.mode + '人分のチップを記録しました。', true);
+      if (NEXT) NEXT(true);
     }
     async function clear() {
       if (!confirm('チップの枚数を取り消しますか？')) return;
@@ -657,7 +667,9 @@ html table.uk.uk tr{display:flex;flex-wrap:wrap}html table.uk.uk :is(th,td):is(t
         if (el.hidden) { made = ''; dirty = false; el.innerHTML = ''; return; }
         // 打ちかけの間は作り直さない（設定が変わっていれば、送るときに知らせる）
         if (!dirty && made !== JSON.stringify([k, seq(c.mode).map(i => nm(R, i)), c.sankaku])) build();
-      }
+      },
+      // f＝終わるときの画面に置いた（枚数が決まったら呼ぶ。送ったときは true）、null＝元の所に戻した
+      fin(f) { NEXT = f; if (!el.hidden) { face(); say('', true); } }
     };
   }
 

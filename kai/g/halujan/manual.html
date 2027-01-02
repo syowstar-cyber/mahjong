@@ -183,7 +183,8 @@ details.ph{margin:14px 0 0}details.ph .ho{background:var(--card2)}
     </div>
     <ul class="ho">
       <li>マイナスの点は、<b>「−」</b>のボタンを押してから打ちます。</li>
-      <li>送ると、次の半荘の欄に変わります。いまの順位は、その下の「集計・順位」に出ます。</li>
+      <li>送ると、いまの順位と、次にすることを選ぶボタンが出ます。まだ打つときは、<b>「続けて2半荘目を打つ」</b>を押します（数字は変わります）。</li>
+      <li>このボタンは、送った人の画面にだけ出ます。</li>
     </ul>
     <details class="ph"><summary>写真でも入れられます<wbr>（4人麻雀だけ）</summary><div>
     <p>全自動卓の手元に、4人分の点が赤い数字で出る卓で使えます。読めない卓では、手で入れてください。</p>
@@ -207,14 +208,22 @@ details.ph{margin:14px 0 0}details.ph .ho{background:var(--card2)}
     <h2><span class="no">5</span><span>完了する</span></h2>
     <p class="who"><svg aria-hidden="true"><use href="#d1"/></svg><span>全部の半荘が<wbr>終わったら、だれか1人がします。</span></p>
     <div class="duo">
-      <figure class="shot"><img src="manual/kan.webp?v=1" width="348" height="143" alt="点数入力の画面の下にある、「完了して、本日の結果を見る」のボタン。1の番号が付いている。" loading="lazy"></figure>
+      <figure class="shot"><img src="manual/owa.webp?v=1" width="348" height="491" alt="点数を送った直後の画面。いまの順位の下に、「続けて5半荘目を打つ」と「今日はここで終わる」のボタンがあり、「今日はここで終わる」に1の番号が付いている。" loading="lazy"></figure>
       <ol class="te">
-        <li><div>点数入力の画面の下にある<b>「完了して、本日の結果を見る」</b>を押します。</div></li>
-        <li><div>確かめの文が出たら、「OK」を押します。</div></li>
+        <li><div>最後の半荘の点数を送ったら、<b>「今日はここで終わる」</b>を押します。</div></li>
+      </ol>
+    </div>
+    <div class="duo">
+      <figure class="shot"><img src="manual/kan.webp?v=2" width="348" height="503" alt="最後の確かめの画面。順位の下の「完了して、本日の結果を見る」のボタンに、2の番号が付いている。" loading="lazy"></figure>
+      <ol class="te" style="--s:1">
+        <li><div>順位を確かめて、<b>「完了して、本日の結果を見る」</b>を押します。</div></li>
         <li><div>ほかの人の画面も、30秒ほどで結果に変わります。</div></li>
       </ol>
     </div>
-    <ul class="ho"><li>チップありのときは、先に<b>「チップの枚数を入れる（最後に1回）」</b>へ枚数を入れます。</li></ul>
+    <ul class="ho">
+      <li>チップありのときは、1と2の間に、枚数を入れる画面が出ます。入れたら<b>「次へ」</b>を押します。</li>
+      <li>後から終わるときは、点数入力の画面の下の<b>「完了して、本日の結果を見る」</b>を押します。</li>
+    </ul>
   </section>
 
   <section id="s6">
@@ -245,7 +254,7 @@ details.ph{margin:14px 0 0}details.ph .ho{background:var(--card2)}
     <h2 class="p">困ったとき</h2>
     <h3>画面と点数</h3>
     <details><summary>画面を<wbr>閉じてしまった</summary><div>
-      <p>トップの<b>「続いている記録」</b>から戻れます。始めた日の次の日まで出ます。</p>
+      <p>トップの<b>「続いている記録」</b>から戻れます。次の日になると、その記録に入った人のスマホでは、<b>「まだ終わっていない記録」</b>に変わります。</p>
       <figure class="shot"><img src="manual/tuz.webp?v=1" width="348" height="306" alt="トップの「続いている記録」。「4人麻雀の続きを開く」のボタンが出ている。" loading="lazy"></figure>
     </div></details>
     <details><summary>ほかの人が<wbr>入れた点数が<wbr>出ない</summary><div>
@@ -259,6 +268,11 @@ details.ph{margin:14px 0 0}details.ph .ho{background:var(--card2)}
     </div></details>
     <details><summary>「送信に<wbr>失敗しました」と<wbr>出た</summary><div>
       <p>少し待ってから、もう一度押します。入れた点棒は、画面に残っています。同じ半荘が2回入ることはありません。</p>
+    </div></details>
+    <details><summary>完了しないまま<wbr>帰ってしまった</summary><div>
+      <p>次の日に、その記録に入った人のスマホだけ、トップの一番上に<b>「まだ終わっていない記録」</b>が出ます。<b>「この記録を終わらせる」</b>を押すと、続きから完了できます。</p>
+      <figure class="shot"><img src="manual/mio.webp?v=1" width="348" height="423" alt="トップの「まだ終わっていない記録」。「この記録を終わらせる」と「続きの点数を入れる」のボタンが出ている。" loading="lazy"></figure>
+      <p>まだ打つときは、<b>「続きの点数を入れる」</b>を押します。</p>
     </div></details>
     <details><summary>完了した後で、<wbr>間違いに<wbr>気づいた</summary><div>
       <p>結果のページの<b>「点数が違うので直す」</b>を押すと、点数の入力に戻ります。直したら、もう一度完了します。承認は、全員がやり直します。</p>
